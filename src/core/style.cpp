@@ -103,10 +103,10 @@ void defaultSize(Composition c, LayoutMode layout, int &w, int &h)
 		int cw, ch, ew, eh, sq, vw, vh;
 	};
 	const Sizes *sz = nullptr;
-	static const Sizes apex{500, 96, 640, 184, 380, 320, 480};
+	static const Sizes apex{500, 104, 640, 184, 380, 320, 480};
 	static const Sizes halo{500, 100, 640, 180, 380, 320, 500};
 	static const Sizes freq{520, 100, 680, 188, 380, 320, 500};
-	static const Sizes chroma{500, 104, 640, 200, 380, 320, 500};
+	static const Sizes chroma{520, 116, 640, 200, 380, 320, 500};
 	switch (c) {
 	case Composition::Apex: sz = &apex; break;
 	case Composition::Halo: sz = &halo; break;

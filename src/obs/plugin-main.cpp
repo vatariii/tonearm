@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include "audio-tap.hpp"
 #include "media-service.hpp"
 #include "tonearm-source.hpp"
 
@@ -26,6 +27,7 @@ bool obs_module_load(void)
 
 void obs_module_unload(void)
 {
+	tonearm::AudioTaps::instance().shutdown();
 	tonearm::MediaService::instance().shutdown();
 	blog(LOG_INFO, "[tonearm] unloaded");
 }

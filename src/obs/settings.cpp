@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "settings.hpp"
 #include "media-service.hpp"
+#include "audio-tap.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <string>
+#include <utility>
+#include <vector>
 
 #define T_(s) obs_module_text(s)
 
@@ -21,6 +25,8 @@ const char *kStyleKeys[] = {
 	"surface_from_artwork", "surface_color", "auto_contrast", "custom_text_colors", "title_color", "artist_color",
 	"album_color", "title_family", "body_family", "text_scale", "motion_speed", "motion_intensity", "reduced_motion",
 	"marquee", "marquee_speed", "paused_behavior", "hide_delay", "idle_behavior", "idle_text",
+	// Frequency look; the audio source itself is never exported (it names this machine's sources).
+	"freq_sensitivity", "freq_smoothing", "freq_peaks",
 };
 
 const char *timeId(TimeDisplay t)
@@ -127,7 +133,63 @@ bool onPresetOrLayoutChanged(void *priv, obs_properties_t *props, obs_property_t
 	// Preset-specific controls
 	const bool glass = !strcmp(preset, "glass") || !strcmp(preset, "editorial");
 	obs_property_set_visible(obs_properties_get(props, "blur"), glass);
-	obs_property_set_visible(obs_properties_get(props, "glow"), !strcmp(preset, "neon"));
+	obs_property_set_visible(obs_properties_get(props, "glow"),
+				 !strcmp(preset, "neon") || !strcmp(preset, "apex") || !strcmp(preset, "halo") || !strcmp(preset, "frequency"));
+	obs_property_set_visible(obs_properties_get(props, "group_frequency"), !strcmp(preset, "frequency"));
+	return true;
+}
+
+// Sources the user can pick for Frequency: existing inputs that carry audio. Only
+// names and UUIDs are read; nothing is created, attached or changed here.
+std::vector<std::pair<std::string, std::string>> audioSources()
+{
+	std::vector<std::pair<std::string, std::string>> out;
+	obs_enum_sources(
+		[](void *param, obs_source_t *src) {
+			auto *list = static_cast<std::vector<std::pair<std::string, std::string>> *>(param);
+			if (obs_source_get_output_flags(src) & OBS_SOURCE_AUDIO) {
+				const char *name = obs_source_get_name(src);
+				const char *uuid = obs_source_get_uuid(src);
+				if (name && uuid)
+					list->emplace_back(name, uuid);
+			}
+			return true;
+		},
+		&out);
+	std::sort(out.begin(), out.end());
+	return out;
+}
+
+std::string frequencyStatus(obs_data_t *settings)
+{
+	const std::string uuid = settings ? obs_data_get_string(settings, "freq_source") : "";
+	switch (AudioTaps::instance().probe(uuid)) {
+	case TapStatus::None:
+		return T_("Freq.Status.None");
+	case TapStatus::Listening:
+		return T_("Freq.Status.Listening");
+	case TapStatus::Quiet:
+		return T_("Freq.Status.Quiet");
+	case TapStatus::Missing:
+		return T_("Freq.Status.Missing");
+	case TapStatus::NoAudio:
+		return T_("Freq.Status.NoAudio");
+	}
+	return "";
+}
+
+bool onFrequencySource(void *, obs_properties_t *props, obs_property_t *, obs_data_t *settings)
+{
+	// Remember the display name, so a deleted source can still be named in the list.
+	const char *uuid = obs_data_get_string(settings, "freq_source");
+	if (uuid && *uuid) {
+		if (obs_source_t *src = obs_get_source_by_uuid(uuid)) {
+			obs_data_set_string(settings, "freq_source_name", obs_source_get_name(src));
+			obs_source_release(src);
+		}
+	}
+	if (obs_property_t *st = obs_properties_get(root(props), "freq_status"))
+		obs_property_set_description(st, frequencyStatus(settings).c_str());
 	return true;
 }
 
@@ -335,6 +397,10 @@ void settingsDefaults(obs_data_t *d)
 	obs_data_set_default_string(d, "motion_quality", "smart");
 	obs_data_set_default_string(d, "motion_pause", "with_music");
 	obs_data_set_default_string(d, "motion_folder", "");
+	obs_data_set_default_string(d, "freq_source", ""); // None: Frequency never listens until a source is chosen
+	obs_data_set_default_int(d, "freq_sensitivity", 100);
+	obs_data_set_default_int(d, "freq_smoothing", 50);
+	obs_data_set_default_bool(d, "freq_peaks", true);
 	obs_data_set_default_string(d, "source_mode", "auto");
 	obs_data_set_default_bool(d, "allow_browsers", false);
 }
@@ -407,6 +473,9 @@ Style styleFromSettings(obs_data_t *d)
 		!strcmp(obs_data_get_string(d, "motion_quality"), "balanced") ? MotionQuality::Balanced : MotionQuality::Maximum;
 	s.motionPause = !strcmp(obs_data_get_string(d, "motion_pause"), "loop") ? MotionPause::KeepLooping : MotionPause::WithMusic;
 	s.motionFolder = obs_data_get_string(d, "motion_folder");
+	s.meterSensitivity = std::clamp(static_cast<float>(obs_data_get_int(d, "freq_sensitivity")) / 100.0f, 0.25f, 4.0f);
+	s.meterSmoothing = std::clamp(static_cast<float>(obs_data_get_int(d, "freq_smoothing")) / 100.0f, 0.0f, 1.0f);
+	s.meterPeaks = obs_data_get_bool(d, "freq_peaks");
 	return s;
 }
 
@@ -655,6 +724,37 @@ obs_properties_t *buildProperties(PropertiesContext *ctx)
 	obs_properties_add_path(anim, "motion_folder", T_("MotionFolder"), OBS_PATH_DIRECTORY, nullptr, nullptr);
 	obs_properties_add_text(anim, "motion_note", T_("MotionNote"), OBS_TEXT_INFO);
 	obs_properties_add_group(props, "group_animated", T_("Group.Animated"), OBS_GROUP_NORMAL, anim);
+
+	// --- Frequency (shown only for the Frequency preset) ---------------------
+	{
+		obs_properties_t *freq = obs_properties_create();
+		obs_property_t *src = obs_properties_add_list(freq, "freq_source", T_("Freq.Source"), OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
+		obs_property_list_add_string(src, T_("Freq.Source.None"), "");
+		const std::string saved = settings ? obs_data_get_string(settings, "freq_source") : "";
+		bool found = saved.empty();
+		for (const auto &[name, uuid] : audioSources()) {
+			obs_property_list_add_string(src, name.c_str(), uuid.c_str());
+			found = found || uuid == saved;
+		}
+		if (!found) {
+			// Keep a deleted selection visible instead of silently switching to another source.
+			const std::string name = settings ? obs_data_get_string(settings, "freq_source_name") : "";
+			const std::string label = std::string(T_("Freq.Source.Missing")) + (name.empty() ? "" : ": " + name);
+			obs_property_list_add_string(src, label.c_str(), saved.c_str());
+		}
+		obs_property_set_long_description(src, T_("Freq.Source.Tip"));
+		obs_property_set_modified_callback2(src, onFrequencySource, ctx);
+		obs_properties_add_text(freq, "freq_status", frequencyStatus(settings).c_str(), OBS_TEXT_INFO);
+		p = obs_properties_add_int_slider(freq, "freq_sensitivity", T_("Freq.Sensitivity"), 25, 400, 5);
+		obs_property_int_set_suffix(p, "%");
+		p = obs_properties_add_int_slider(freq, "freq_smoothing", T_("Freq.Smoothing"), 0, 100, 5);
+		obs_property_int_set_suffix(p, "%");
+		obs_properties_add_bool(freq, "freq_peaks", T_("Freq.Peaks"));
+		obs_properties_add_text(freq, "freq_note", T_("Freq.Note"), OBS_TEXT_INFO);
+		obs_properties_add_group(props, "group_frequency", T_("Group.Frequency"), OBS_GROUP_NORMAL, freq);
+		const char *preset = settings ? obs_data_get_string(settings, "preset") : "";
+		obs_property_set_visible(obs_properties_get(props, "group_frequency"), preset && !strcmp(preset, "frequency"));
+	}
 
 	// --- Behavior -----------------------------------------------------------
 	obs_properties_t *behavior = obs_properties_create();

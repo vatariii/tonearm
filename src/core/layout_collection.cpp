@@ -23,13 +23,16 @@ bool horizontalLayout(const Style &s)
 	return s.layout == LayoutMode::CompactHorizontal || s.layout == LayoutMode::ExpandedHorizontal;
 }
 
-// Drops the album, then the player name, until the text fits `room`.
+// Drops the album, then the player name, then the artist, until the text fits `room`.
 void fitText(const Style &s, LayoutContent &c, float u, float room)
 {
 	if (s.showAlbum && c.hasAlbum && textBlockHeight(s, c, u) > room + 0.5f)
 		c.hasAlbum = false;
 	if (s.showSourceApp && c.hasSource && textBlockHeight(s, c, u) > room + 0.5f)
 		c.hasSource = false;
+	// Only on canvases far shorter than the preset's own sizes: the title always stays.
+	if (c.hasArtist && textBlockHeight(s, c, u) > room + 0.5f)
+		c.hasArtist = false;
 }
 
 // Time labels on one row: elapsed at x (left aligned), remaining ending at x + w.
@@ -528,16 +531,19 @@ void layoutChromatic(Layout &L, const Style &s, LayoutContent &c)
 		const float textW = std::max(0.0f, inner.right() - textX - (compact ? 0.0f : R(space1 * u)));
 		L.textColumn = {textX, inner.y, textW, inner.h};
 		if (compact) {
-			fitText(s, c, u, inner.h);
-			const float block = textBlockHeight(s, c, u);
-			float y = inner.y + std::max(0.0f, R((inner.h - block) * 0.5f));
+			// The line hugs the bottom edge; the text centers in the room above it.
+			float roomBottom = inner.bottom();
 			if (s.showProgress && c.hasTimeline) {
 				const float ph = std::max(1.0f, R(s.progressHeight * u));
 				L.progressVisible = true;
 				L.progressRadius = ph * 0.5f;
 				L.progress = {textX, R(C.bottom() - R(space3 * u) - ph), textW, ph};
-				y -= R(space1 * u);
+				roomBottom = L.progress.y - R(space2 * u);
 			}
+			const float room = std::max(0.0f, roomBottom - (C.y + R(space2 * u)));
+			fitText(s, c, u, room);
+			const float block = textBlockHeight(s, c, u);
+			const float y = C.y + R(space2 * u) + std::max(0.0f, R((room - block) * 0.5f));
 			stackText(L, s, c, textX, y, textW, TextAlign::Left, false);
 			return;
 		}

@@ -12,7 +12,7 @@ using namespace tonearm;
 
 namespace {
 
-const char *kPresets[] = {"glass", "minimal", "neon", "editorial", "turntable"};
+const char *kPresets[] = {"glass", "minimal", "neon", "editorial", "turntable", "apex", "halo", "frequency", "chromatic"};
 const LayoutMode kLayouts[] = {LayoutMode::CompactHorizontal, LayoutMode::ExpandedHorizontal, LayoutMode::Square,
 			       LayoutMode::Vertical};
 
