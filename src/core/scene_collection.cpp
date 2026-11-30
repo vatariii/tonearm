@@ -103,7 +103,7 @@ void Scene::buildCollectionFrame(double t, std::vector<DrawOp> &out)
 	// The incoming deck is revealed behind an edge parallel to the seam; the
 	// outgoing deck is cut by the complementary plane, so nothing is ever drawn
 	// twice. Reduced motion (or zero intensity) falls back to a crossfade.
-	const bool wipe = comp == Composition::Apex && track && intensity > 0.0f && !L.cardShape.empty();
+	const bool wipe = comp == Composition::Apex && track && intensity > 0.0f && !L.cardShape.empty() && sameSurfaceGeometry(P->layout, L);
 	HalfPlane wipeIn, wipeOut;
 	float wipeE = 0.0f, wipeW = 0.0f;
 	const float k = L.slant;
@@ -124,8 +124,9 @@ void Scene::buildCollectionFrame(double t, std::vector<DrawOp> &out)
 
 	// --- Surfaces -------------------------------------------------------------
 	if (P) {
+		// Opaque underneath only when the incoming card has exactly the same shape (see buildFrame).
 		const size_t a = out.size();
-		emitImage(out, P->surface, 1.0f, {});
+		emitImage(out, P->surface, wipe || sameSurfaceGeometry(P->layout, C.layout) ? 1.0f : 1.0f - easing::inOut(p), {});
 		if (wipe)
 			addCut(out, a, wipeOut);
 	}

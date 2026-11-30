@@ -4,6 +4,7 @@
 #include "support.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <vector>
 #include <string>
@@ -90,4 +91,26 @@ TEST("text: batch font registration loads the bundled fonts and reports bad file
 		CHECK(second->measure("Tonearm", FontSpec{}).width > 0);
 	}
 	CHECK(e->measure("Tonearm", FontSpec{}).width > 0);
+}
+
+TEST("text: \"EB Garamond\" resolves to the bundled face, never a fallback")
+{
+	// DirectWrite lists the bundled EB Garamond as "EB Garamond 12", so a plain
+	// "EB Garamond" request used to fall back to the system sans (Halo and Editorial
+	// titles on Windows). A fallback face measures like a family that does not exist.
+	const std::string sample = "Nobody Gets Me, Quietly";
+	auto width = [&](const char *family, bool italic = false) {
+		FontSpec f;
+		f.family = family;
+		f.weight = 400;
+		f.italic = italic;
+		f.sizePx = 30;
+		return testsupport::text().measure(sample, f).width;
+	};
+	const float missing = width("Tonearm No Such Family");
+	CHECK(std::fabs(width("EB Garamond") - missing) > 0.5f);
+	CHECK(std::fabs(width("EB Garamond", true) - width("Tonearm No Such Family", true)) > 0.5f);
+	CHECK_NEAR(width("EB Garamond"), width("EB Garamond 12"), 0.01f);
+	CHECK_NEAR(width("EB Garamond", true), width("EB Garamond 12", true), 0.01f);
+	CHECK(std::fabs(width("EB Garamond") - width("Inter")) > 0.5f);
 }

@@ -66,6 +66,7 @@ struct TonearmSource {
 	double audioUnneededSince = -1;
 
 	std::atomic<uint32_t> width{560}, height{168};
+	std::atomic<bool> hasShownLayers{false};
 	PropertiesContext props;
 
 	explicit TonearmSource(obs_source_t *src, obs_data_t *settings) : source(src)
@@ -94,8 +95,13 @@ struct TonearmSource {
 		syncPreset(settings);
 		Style s = styleFromSettings(settings);
 		SelectionPolicy p = policyFromSettings(settings);
-		width = static_cast<uint32_t>(s.width);
-		height = static_cast<uint32_t>(s.height);
+		// Once something is on screen, the reported size follows the deck being drawn
+		// (see tick), so OBS never shows the old layout cropped to the new size while
+		// the new one is still being rasterized.
+		if (!hasShownLayers) { // set on the graphics thread; the scene itself is not read here
+			width = static_cast<uint32_t>(s.width);
+			height = static_cast<uint32_t>(s.height);
+		}
 		motion.configure(s); // UI thread: creates or tears down the animated artwork player
 		std::lock_guard<std::mutex> lock(pendingMutex);
 		if (s.sampleWhenIdle && sampleTracks.empty()) {
@@ -199,6 +205,11 @@ struct TonearmSource {
 
 		if (auto r = worker->takeLayers())
 			scene->provideLayers(r->key, std::move(r->set));
+		if (const auto &shown = scene->currentLayers(); shown && shown->layout.width > 0 && shown->layout.height > 0) {
+			width = static_cast<uint32_t>(shown->layout.width);
+			height = static_cast<uint32_t>(shown->layout.height);
+			hasShownLayers = true;
+		}
 		if (auto r = worker->takeTimes())
 			scene->provideTimes(r->key, std::move(r->times));
 

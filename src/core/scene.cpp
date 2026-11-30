@@ -276,7 +276,11 @@ void Scene::provideLayers(uint64_t key, std::shared_ptr<LayerSet> set)
 	if (!set || key != desiredKey_)
 		return;
 	providedKey_ = key;
-	if (cur_.layers && appear_ > 0.001f) {
+	// A new canvas size (a layout or size change) swaps decks at once: the outgoing deck
+	// was laid out for the old canvas, so drawing it into the new one would show it cut
+	// off by the canvas edge as a hard rectangle until the crossfade ends.
+	const bool resized = cur_.layers && (cur_.layers->layout.width != set->layout.width || cur_.layers->layout.height != set->layout.height);
+	if (cur_.layers && appear_ > 0.001f && !resized) {
 		if (cur_.layers->identity == set->identity)
 			transitionKind_ = cur_.layers->artworkHash != set->artworkHash ? TransitionKind::Artwork : TransitionKind::Restyle;
 		else
@@ -600,9 +604,11 @@ void Scene::buildFrame(double t, std::vector<DrawOp> &out)
 	const float dimText = 1.0f - 0.28f * dim_;
 	const Choreography ch = choreographyFor(style_.composition);
 
-	// Surfaces
+	// Surfaces. The outgoing card stays opaque underneath only where the incoming one
+	// covers exactly the same shape; otherwise it fades out, so none of its edge is left
+	// behind to vanish at the end of the transition.
 	if (P)
-		emitImage(out, P->surface, 1.0f, {});
+		emitImage(out, P->surface, sameSurfaceGeometry(P->layout, C.layout) ? 1.0f : 1.0f - easing::inOut(p), {});
 	emitImage(out, C.surface, P ? elementOpacityIn(kSurface, p) : 1.0f, {});
 
 	// Neon edge glow

@@ -97,6 +97,10 @@ struct Layout {
 // Pure function: computes all element boxes for a style at its canvas size.
 Layout computeLayout(const Style &style, const LayoutContent &content);
 
+// True when two layouts draw their card in exactly the same place and shape, so one
+// surface can sit opaque under the other during a crossfade without showing an edge.
+bool sameSurfaceGeometry(const Layout &a, const Layout &b);
+
 // Frequency: the rect of meter band `i` (0 = lowest frequency) in canvas coordinates.
 inline Rect meterBandRect(const Layout &L, int i)
 {

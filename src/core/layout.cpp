@@ -419,4 +419,17 @@ Layout computeLayout(const Style &s, const LayoutContent &content)
 	return L;
 }
 
+bool sameSurfaceGeometry(const Layout &a, const Layout &b)
+{
+	auto same = [](float x, float y) { return std::fabs(x - y) < 0.01f; };
+	if (a.width != b.width || a.height != b.height || !same(a.card.x, b.card.x) || !same(a.card.y, b.card.y) ||
+	    !same(a.card.w, b.card.w) || !same(a.card.h, b.card.h) || !same(a.cardRadius, b.cardRadius) ||
+	    a.cardShape.size() != b.cardShape.size())
+		return false;
+	for (size_t i = 0; i < a.cardShape.size(); ++i)
+		if (!same(a.cardShape[i].x, b.cardShape[i].x) || !same(a.cardShape[i].y, b.cardShape[i].y))
+			return false;
+	return true;
+}
+
 } // namespace tonearm
