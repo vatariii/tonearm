@@ -5,7 +5,7 @@
     [        ][      ][ compact   ]
 
 `layouts.webp` animates a real track change in all four at once (Editorial).
-`presets/<preset>.webp` are the static sheets for the 20-combination comparison.
+`presets/<preset>.webp` are the static sheets for the 36-combination comparison.
 """
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -59,7 +59,7 @@ def still_sheet(preset, track, out, W=1760, H=620, content_w=1640, tint=None):
     return bg
 
 
-def animated(preset, tracks, out, W=1760, H=680, content_w=1600, hold=4.0, fps=30, tint=None):
+def animated(preset, tracks, out, W=1760, H=680, content_w=1600, hold=4.0, fps=30, tint=None, audio="none"):
     pos = geometry(preset, W, H, content_w)
     a, b = tracks
     start, c1 = 1.5, 1.5 + hold
@@ -72,12 +72,13 @@ layout {layout}
 scale {s}
 margin 40
 fps {fps}
+audio {audio}
 at 0 track {a} 60
 at {c1} track {b} 2
 at {c2} track {a} {60 + start - (end - c2):.4f}
 record {start} {end} {{OUT}}
 """
-        return layout, run_sequence(script, WORK / "family" / layout)
+        return layout, run_sequence(script, WORK / out.stem / layout)
     with ThreadPoolExecutor(4) as ex:
         seqs = dict(ex.map(run, LAYOUTS))
     bg = stage((W, H), tint=tint, glow_at=(0.15, -0.1))
@@ -87,8 +88,8 @@ record {start} {end} {{OUT}}
         l, t, r, b_ = card_box(Image.open(frames[0]).convert("RGBA"))
         _, x, y = pos[layout]
         layers.append((frames, (int(round(x)) - l, int(round(y)) - t)))
-    comp = composite_frames(bg, layers, WORK / "family" / "comp")
-    save_png(Image.open(comp[0]), WORK / "family" / "poster.png")
+    comp = composite_frames(bg, layers, WORK / out.stem / "comp")
+    save_png(Image.open(comp[0]), WORK / out.stem / "poster.png")
     encode_animation(comp, out_webp=out, fps=fps, webp_quality=82)
 
 
@@ -96,6 +97,9 @@ if __name__ == "__main__":
     which = sys.argv[2] if len(sys.argv) > 2 else "all"
     if which in ("all", "layouts"):
         animated("editorial", (1, 4), OUT / "layouts.webp", tint=(80, 170, 150))
+    if which in ("all", "frequency"):
+        # Generated test audio through the plugin's own analyzer (see sequence.cpp).
+        animated("frequency", (1, 4), OUT / "frequency.webp", tint=(80, 150, 170), audio="synth")
     if which in ("all", "sheets"):
-        for p in ["glass", "minimal", "neon", "editorial", "turntable"]:
+        for p in ["glass", "minimal", "neon", "editorial", "turntable", "apex", "halo", "frequency", "chromatic"]:
             still_sheet(p, 2, OUT / "presets" / f"{p}.webp", tint=(170, 80, 200))

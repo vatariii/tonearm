@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""presets.webp: one continuous Tonearm run that cycles the five presets.
+"""presets.webp: one continuous Tonearm run that cycles the nine presets.
 Switches use the plugin's own style transition; the caption row marks which
 preset is on screen."""
 import sys
@@ -18,7 +18,7 @@ def caption_row(size, labels, active, alpha_active=1.0):
     img = Image.new("RGBA", size, (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     f = font("Inter-Medium.otf", 30)
-    gap = 64
+    gap = 44 if len(labels) > 6 else 64
     widths = [d.textlength(s, font=f) for s in labels]
     x = (w - (sum(widths) + gap * (len(labels) - 1))) / 2
     for i, (s, tw) in enumerate(zip(labels, widths)):
@@ -39,8 +39,9 @@ def build(name, labels, styles, scale, track, size, tint, hold=3.0, fps=30, card
     # The window opens 0.2 s before the first switch and closes on the first style again.
     switches = [t0 + 0.2 + hold * i for i in range(len(styles))]
     end = t0 + hold * len(styles)
+    # Frequency's bars follow generated audio, fed through the plugin's own analyzer.
     lines = [f"preset {styles[0][0]}", f"layout {styles[0][1]}", f"scale {scale}", "margin 40", f"fps {fps}",
-             f"at 0 track {track} 40"]
+             "audio synth", f"at 0 track {track} 40"]
     for i, ts in enumerate(switches):
         p, l = styles[(i + 1) % len(styles)]
         lines.append(f"at {ts:.3f} style {p} {l}")
@@ -83,7 +84,6 @@ def build(name, labels, styles, scale, track, size, tint, hold=3.0, fps=30, card
 if __name__ == "__main__":
     which = sys.argv[2] if len(sys.argv) > 2 else "both"
     if which in ("both", "presets"):
-        build("presets", ["Glass", "Minimal", "Neon", "Editorial", "Turntable"],
-              [("glass", "expanded"), ("minimal", "expanded"), ("neon", "expanded"), ("editorial", "expanded"),
-               ("turntable", "expanded")],
+        names = ["Glass", "Minimal", "Neon", "Editorial", "Turntable", "Apex", "Halo", "Frequency", "Chromatic"]
+        build("presets", names, [(n.lower(), "expanded") for n in names],
               scale=2.1, track=1, size=(1760, 660), tint=(76, 178, 150))

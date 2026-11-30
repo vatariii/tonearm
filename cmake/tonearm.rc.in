@@ -6,6 +6,7 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
+      VALUE "Comments", "A Vatari project, created by Carlos"
       VALUE "FileDescription", "Tonearm now playing overlay for OBS Studio"
       VALUE "FileVersion", "@PROJECT_VERSION@"
       VALUE "InternalName", "tonearm"
@@ -20,3 +21,6 @@ BEGIN
     VALUE "Translation", 0x0409, 1200
   END
 END
+
+// Brand Kit v1.0 app icon (16 to 256 px), shown by Explorer and file dialogs.
+1 ICON "@CMAKE_CURRENT_SOURCE_DIR@/cmake/tonearm.ico"
