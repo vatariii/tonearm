@@ -101,7 +101,7 @@ Color apexPanelBase(const Style &s, const LayerSet &set)
 	return fromLch(out);
 }
 
-void apexCard(Image &card, const Style &s, const LayerSet &set, float u)
+void apexCard(Image &card, const Style &s, const DisplayContent &c, const LayerSet &set, float u)
 {
 	const Layout &L = set.layout;
 	const float w = static_cast<float>(card.width()), h = static_cast<float>(card.height());
@@ -136,6 +136,20 @@ void apexCard(Image &card, const Style &s, const LayerSet &set, float u)
 			const Vec2 p0{0, sa.y}, p1{-bw * L.slant * n * n, sa.y + bw * n * n};
 			fillConvex(card, band, Paint::linear(p0, p1, {{0, set.accent.withAlpha(0.09f)}, {0.35f, set.accent.withAlpha(0.03f)}, {1, set.accent.withAlpha(0.0f)}}));
 		}
+	}
+	if (art && L.artBleed) {
+		// Square: the band above the seam is the cover's own light, enlarged and soft,
+		// graded toward the panel so the sharp cover in front stays the hero. It is
+		// brightest along the seam, where the light comes from.
+		const Rect b = localRect(L.bleed, L.card);
+		Image bleed = coverBleed(c, set.palette, std::max(1, (int)std::lround(w)), std::max(1, (int)std::lround(b.bottom())));
+		fillRoundRect(bleed, {0, 0, (float)bleed.width(), (float)bleed.height()}, 0,
+			      Paint::linear({0, 0}, {w * 0.35f, (float)bleed.height()},
+					    {{0, base.mix(black, 0.25f).withAlpha(0.55f)}, {1, base.withAlpha(0.18f)}}));
+		std::vector<Vec2> band{{0, 0}, {w, 0}, {w, sb.y}, {0, sa.y}};
+		const std::vector<HalfPlane> planes = convexPlanes(band);
+		maskHalfPlanes(bleed, {0, 0}, planes.data(), static_cast<int>(planes.size()));
+		composite(card, bleed, 0, 0);
 	}
 	// A brushed top light and a grounded bottom edge give the panel thickness.
 	fillRoundRect(card, {0, 0, w, h * 0.35f}, 0, Paint::linear({0, 0}, {0, h * 0.35f}, {{0, Color{1, 1, 1, 0.05f}}, {1, Color{1, 1, 1, 0}}}));
@@ -347,7 +361,7 @@ void paintCollectionCard(Image &card, const Style &s, const DisplayContent &c, c
 {
 	switch (s.composition) {
 	case Composition::Apex:
-		apexCard(card, s, set, u);
+		apexCard(card, s, c, set, u);
 		break;
 	case Composition::Halo:
 		haloCard(card, s, set, u);

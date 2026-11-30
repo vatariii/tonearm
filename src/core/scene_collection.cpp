@@ -167,14 +167,16 @@ void Scene::buildCollectionFrame(double t, std::vector<DrawOp> &out)
 	// --- Artwork --------------------------------------------------------------
 	const Vec2 riseIn = comp == Composition::Chromatic && track ? Vec2{0, 6.0f * u * intensity * (1.0f - easing::enter(p))} : Vec2{};
 	if (P) {
+		// Apex square keeps its whole cover in front of the seam.
+		const bool behind = P->layout.seamBehindArt;
 		const size_t a = out.size();
+		if (behind)
+			emitImage(out, P->seam, wipe ? 1.0f : elementOpacityOut(kArt, p), {});
 		emitImage(out, P->art, (wipe ? 1.0f : elementOpacityOut(kArt, p)) * dimArt, {});
-		if (wipe) {
-			emitImage(out, P->seam, 1.0f, {});
+		if (!behind)
+			emitImage(out, P->seam, wipe ? 1.0f : elementOpacityOut(kArt, p), {});
+		if (wipe)
 			addCut(out, a, wipeOut);
-		} else {
-			emitImage(out, P->seam, elementOpacityOut(kArt, p), {});
-		}
 	}
 	{
 		float scale = 1.0f;
@@ -185,6 +187,8 @@ void Scene::buildCollectionFrame(double t, std::vector<DrawOp> &out)
 		const float inOpacity = P && !wipe ? elementOpacityIn(kArt, p) : 1.0f;
 		const float artOpacity = inOpacity * dimArt;
 		const size_t a = out.size();
+		if (C.layout.seamBehindArt)
+			emitImage(out, C.seam, inOpacity, {}); // light, never dimmed for pauses
 		emitImage(out, C.art, artOpacity, riseIn, scale);
 		if (videoMix_ > 0.0f) {
 			const float mix = easing::inOut(videoMix_);
@@ -199,7 +203,8 @@ void Scene::buildCollectionFrame(double t, std::vector<DrawOp> &out)
 				out.back().needsVideo = true;
 		}
 		// The seam is light, not print: it is never dimmed for pauses.
-		emitImage(out, C.seam, inOpacity, {});
+		if (!C.layout.seamBehindArt)
+			emitImage(out, C.seam, inOpacity, {});
 		if (wipe)
 			addCut(out, a, wipeIn);
 	}

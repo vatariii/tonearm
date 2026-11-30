@@ -82,11 +82,14 @@ TEST("collection: Apex cover cut and card share one angle family")
 		const Layout L = computeLayout(s, full());
 		const std::string what = layoutId(lm);
 		CHECK_MSG(L.cardShape.size() == 6, what);
-		CHECK_MSG(L.artCuts[0].enabled && L.artCuts[1].enabled, what);
+		// Square shows the whole cover in front of the seam, so it has no cut.
+		const bool whole = lm == LayoutMode::Square;
+		CHECK_MSG(whole ? (!L.artCuts[0].enabled && !L.artCuts[1].enabled) : (L.artCuts[0].enabled && L.artCuts[1].enabled), what);
 		// The seam's normal is parallel to the cut, and the chamfer edges are parallel to the seam.
 		const Vec2 d{L.seamB.x - L.seamA.x, L.seamB.y - L.seamA.y};
 		const float len = std::hypot(d.x, d.y);
-		CHECK_MSG(std::fabs(L.artCuts[0].nx * d.x + L.artCuts[0].ny * d.y) < 1e-3f * len, what);
+		if (!whole)
+			CHECK_MSG(std::fabs(L.artCuts[0].nx * d.x + L.artCuts[0].ny * d.y) < 1e-3f * len, what);
 		auto parallel = [&](Vec2 a, Vec2 b) {
 			const Vec2 e{b.x - a.x, b.y - a.y};
 			return std::fabs(e.x * d.y - e.y * d.x) < 0.02f * std::hypot(e.x, e.y) * len;
@@ -263,4 +266,21 @@ TEST("collection: frames render on the CPU reference without leaving the canvas"
 				}
 			CHECK_MSG(ok, std::string(id) + "/" + layoutId(lm) + ": premultiplied alpha violated");
 		}
+}
+
+TEST("square: Apex and Editorial show the whole cover, uncut and unfeathered")
+{
+	for (const char *preset : {"apex", "editorial"}) {
+		const Style s = makePreset(preset, LayoutMode::Square);
+		const Layout L = computeLayout(s, full());
+		const std::string what = preset;
+		CHECK_MSG(L.artVisible, what);
+		CHECK_MSG(std::fabs(L.art.w - L.art.h) < 0.5f, what + " cover is square, so nothing is cropped");
+		CHECK_MSG(!L.artCuts[0].enabled && !L.artCuts[1].enabled, what);
+		CHECK_MSG(L.artBleed, what);
+		CHECK_MSG(L.art.w >= L.card.w * 0.45f, what + " cover is a hero, not a thumbnail");
+		CHECK_MSG(L.art.x >= L.card.x - 0.5f && L.art.y >= L.card.y - 0.5f && L.art.right() <= L.card.right() + 0.5f, what);
+		// The text starts below the cover.
+		CHECK_MSG(L.textColumn.y >= L.art.bottom(), what);
+	}
 }

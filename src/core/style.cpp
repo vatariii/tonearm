@@ -426,6 +426,10 @@ Style makePreset(const std::string &id, LayoutMode layout)
 	if (s.composition == Composition::Halo && (layout == LayoutMode::Square || layout == LayoutMode::Vertical))
 		s.titleFont.sizePx = typeDisplay - 2;
 
+	// Apex and Editorial show the whole cover in Square, lifted off its bleed.
+	if (layout == LayoutMode::Square && s.composition == Composition::Apex)
+		s.artworkShadow = 0.6f;
+
 	// Small layouts drop secondary information instead of shrinking it into illegibility.
 	if (layout == LayoutMode::CompactHorizontal) {
 		s.showAlbum = false;

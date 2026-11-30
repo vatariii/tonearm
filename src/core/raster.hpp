@@ -97,6 +97,10 @@ TimeLayers rasterizeTimes(const Style &style, const LayerSet &set, int elapsedSe
 
 std::string formatTime(int seconds, bool negative);
 
+// A soft, enlarged bleed of the cover's own light filling `w` x `h` (square layouts
+// that show the whole cover on top of it).
+Image coverBleed(const DisplayContent &c, const Palette &pal, int w, int h);
+
 // Procedural artwork used when a track has none. Deterministic per seed.
 Image fallbackArtwork(int size, uint64_t seed, const Palette &pal);
 

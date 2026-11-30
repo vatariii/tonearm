@@ -233,7 +233,25 @@ void layoutApex(Layout &L, const Style &s, LayoutContent &c)
 	const float seamGapV = R((vertical ? space6 : space5) * u);
 	const float group = block + gapP + progH;
 	float textTop = inner.y;
-	if (art) {
+	if (art && !vertical) {
+		// Square: the whole cover is the hero. It sits uncropped at the top left, in line
+		// with the text, on a bleed of its own light. The seam starts just under the
+		// cover's lower left corner and rises behind it, so the angle family and the
+		// band of light stay while nothing of the cover is cut away.
+		const float gapT = R(space5 * u);
+		const float side = std::max(8.0f, std::min(inner.w, inner.bottom() - inner.y - gapT - group));
+		L.artVisible = true;
+		L.artPlacement = ArtPlacement::Inset;
+		L.art = {inner.x, inner.y, R(side), R(side)};
+		L.artRadius = 0;
+		const float yl = R(L.art.bottom() + gapT * 0.45f), yr = yl - C.w * m;
+		L.seamA = {C.x, yl};
+		L.seamB = {C.right(), yr};
+		L.seamBehindArt = true;
+		L.artBleed = true;
+		L.bleed = {C.x, C.y, C.w, yl - C.y};
+		textTop = L.art.bottom() + gapT;
+	} else if (art) {
 		const float rise = R(C.w * m);
 		// The cover takes everything the text group does not need, so the crop window
 		// stays as close to square as the card allows and the panel never looks like
@@ -254,7 +272,7 @@ void layoutApex(Layout &L, const Style &s, LayoutContent &c)
 		textTop = yl + seamGapV;
 	}
 	const float avail = inner.bottom() - textTop;
-	const float y0 = textTop + std::max(0.0f, R((avail - group) * (art ? 0.5f : 0.45f)));
+	const float y0 = textTop + std::max(0.0f, R((avail - group) * (L.seamBehindArt ? 0.0f : art ? 0.5f : 0.45f)));
 	const float rightEdge = inner.right();
 	const float bottom = stackText(L, s, c, inner.x, y0, rightEdge - inner.x, TextAlign::Left, false);
 	if (progH > 0) {

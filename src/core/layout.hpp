@@ -61,6 +61,11 @@ struct Layout {
 	std::vector<Vec2> cardShape;  // empty: rounded rect `card`
 	HalfPlane artCuts[2];          // the artwork is also clipped by these
 	Vec2 seamA, seamB;             // luminous seam along the cover's slanted edge
+	bool seamBehindArt = false;    // Apex square: the whole cover sits in front of the seam
+	// Square layouts of Apex and Editorial: the whole cover sits on a soft bleed of its own
+	// light instead of being cropped into a wide band. `bleed` is the band it fills.
+	bool artBleed = false;
+	Rect bleed;
 	float slant = 0;               // the preset's angle family (dx per dy)
 	Vec2 wipeNormal{1, 0}; // Apex: direction the track-change wipe travels (perpendicular to the seam)
 	int segments = 0;              // elapsed strip: segment count (0 = plain bar)
