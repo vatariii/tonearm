@@ -197,27 +197,7 @@ void editorialSurface(Image &card, const Style &s, const DisplayContent &c, cons
 		composite(card, bd, 0, 0, 0.22f * s.backdropBlur);
 	}
 
-	if (hasArt && L.layout.artBleed) {
-		// Square: the cover stays whole. Its enlarged, softened light fills the band and
-		// falls off into the paper below, and the cover sits on it with a faint shadow.
-		const Rect b = localRect(L.layout.bleed, L.layout.card);
-		Image bleed = coverBleed(c, p, std::max(1, (int)std::lround(b.w)), std::max(1, (int)std::lround(b.h)));
-		const float fall = b.h * 0.45f;
-		for (int y = 0; y < bleed.height(); ++y) {
-			const float d = bleed.height() - 0.5f - y;
-			if (d >= fall)
-				continue;
-			const float t = std::clamp(d / fall, 0.0f, 1.0f);
-			const float k = t * t * (3 - 2 * t);
-			uint8_t *px = bleed.row(y);
-			for (int x = 0; x < bleed.width(); ++x, px += 4)
-				for (int ch = 0; ch < 4; ++ch)
-					px[ch] = static_cast<uint8_t>(px[ch] * k + 0.5f);
-		}
-		composite(card, bleed, (int)std::lround(b.x), (int)std::lround(b.y), 0.85f);
-		dropShadow(card, a, 0, 12.0f * u, 3.0f * u, Color{0, 0, 0, 0.32f});
-		composite(card, art, (int)std::lround(a.x), (int)std::lround(a.y));
-	} else if (hasArt) {
+	if (hasArt) {
 		// Feather the inner edge of the artwork into the surface, over a haze of its own
 		// edge color, so the hand-off reads as light falling off rather than a seam.
 		const float feather = side ? a.w * 0.32f : a.h * 0.32f;
@@ -581,7 +561,7 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 		m.clipRadius = L.cardRadius;
 		if (artBaked) {
 			const bool side = L.artPlacement == ArtPlacement::FullBleedLeft;
-			m.featherEdge = L.artBleed ? 0 : side ? 1 : 2;
+			m.featherEdge = side ? 1 : 2;
 			m.feather = (side ? L.art.w : L.art.h) * 0.32f; // same hand-off as editorialSurface
 		}
 		m.cuts[0] = L.artCuts[0];

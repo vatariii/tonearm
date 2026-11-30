@@ -615,8 +615,7 @@ TEST("mask: video stays inside the artwork area in every preset and layout")
 			CHECK_MSG(m.box.x >= L.layout.card.x - 1 && m.box.right() <= L.layout.card.right() + 1 && m.box.y >= L.layout.card.y - 1 &&
 					  m.box.bottom() <= L.layout.card.bottom() + 1,
 				  where);
-			// Editorial feathers its full-bleed art, except in Square, where the cover is shown whole.
-			CHECK_MSG((std::string(preset) == "editorial" && layout != LayoutMode::Square) == (m.featherEdge != 0), where);
+			CHECK_MSG((std::string(preset) == "editorial") == (m.featherEdge != 0), where);
 
 			// Render the static frame and the animated frame at the same moment and compare.
 			r.motion = {r.scene.shownIdentity(), true};

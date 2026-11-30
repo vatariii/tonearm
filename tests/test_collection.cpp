@@ -268,9 +268,9 @@ TEST("collection: frames render on the CPU reference without leaving the canvas"
 		}
 }
 
-TEST("square: Apex and Editorial show the whole cover, uncut and unfeathered")
+TEST("square: Apex shows the whole cover, uncut")
 {
-	for (const char *preset : {"apex", "editorial"}) {
+	for (const char *preset : {"apex"}) {
 		const Style s = makePreset(preset, LayoutMode::Square);
 		const Layout L = computeLayout(s, full());
 		const std::string what = preset;

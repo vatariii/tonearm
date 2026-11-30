@@ -375,15 +375,6 @@ Layout computeLayoutUnchecked(const Style &s, const LayoutContent &content)
 					// Full bleed spans the card width; a short card crops the artwork vertically.
 					L.art = {L.card.x, L.card.y, L.card.w, std::round(side)};
 					L.artRadius = L.cardRadius;
-					if (s.layout == LayoutMode::Square) {
-						// Square: a band this wide would crop the cover hard, so the whole cover
-						// bleeds off the top-left corner and its own soft light fills the rest of
-						// the band. The text keeps its place below.
-						const float sq = std::round(std::min(side, L.card.w));
-						L.art = {L.card.x, L.card.y, sq, sq};
-						L.artBleed = true;
-						L.bleed = {L.card.x, L.card.y, L.card.w, sq};
-					}
 					y = L.art.bottom() + pad;
 				} else {
 					L.artPlacement = ArtPlacement::Inset;
