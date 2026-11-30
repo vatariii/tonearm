@@ -28,7 +28,12 @@ add_library(tonearm_core STATIC
   src/core/layout.cpp
   src/core/raster.cpp
   src/core/turntable.cpp
+  src/core/shapes.cpp
+  src/core/layout_collection.cpp
+  src/core/raster_collection.cpp
+  src/core/spectrum.cpp
   src/core/scene.cpp
+  src/core/scene_collection.cpp
   src/core/compositor_cpu.cpp
   src/core/demo.cpp
   src/core/motion.cpp
@@ -123,7 +128,7 @@ if(TONEARM_BUILD_TESTS)
   add_executable(tonearm-tests tests/main.cpp tests/test_color.cpp tests/test_image.cpp tests/test_media.cpp
                                tests/test_layout.cpp tests/test_scene.cpp tests/test_raster.cpp
                                tests/test_text.cpp tests/test_motion.cpp tests/test_catalog_match.cpp
-                               tests/test_net_cache.cpp)
+                               tests/test_net_cache.cpp tests/test_spectrum.cpp)
   target_link_libraries(tonearm-tests PRIVATE tonearm_media)
   target_compile_definitions(tonearm-tests PRIVATE TONEARM_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
   add_test(NAME tonearm-tests COMMAND tonearm-tests)

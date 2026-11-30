@@ -32,7 +32,8 @@ constexpr float durQuick = 160, durStandard = 280, durEmphasis = 460, durTrack =
 constexpr float stagger = 50;
 } // namespace tokens
 
-enum class Composition { Glass, Minimal, Neon, Editorial, Turntable };
+// Appended only: serialized ids, not these values, identify presets, but keep the order stable anyway.
+enum class Composition { Glass, Minimal, Neon, Editorial, Turntable, Apex, Halo, Frequency, Chromatic };
 enum class LayoutMode { CompactHorizontal, ExpandedHorizontal, Square, Vertical };
 enum class TimeDisplay { Hidden, Elapsed, Remaining, Both };
 enum class PausedBehavior { Keep, Dim, HideAfterDelay };
@@ -104,6 +105,14 @@ struct Style {
 	std::string placeholderText = "Nothing playing";
 	bool sampleWhenIdle = false;              // show the sample track while configuring
 
+	// Frequency only: how the spectrum meter maps the selected audio source.
+	float meterSensitivity = 1.0f;            // 0.25..4, gain applied before the level mapping
+	float meterSmoothing = 0.5f;              // 0..1, longer release at higher values
+	bool meterPeaks = true;                   // peak markers that hold and fall back
+
+	// Design studies (tonearm-render --variant). 0 is the shipped design.
+	int variant = 0;
+
 	// Animated artwork (experimental, off by default). Not part of a preset's look.
 	ArtworkMode artworkMode = ArtworkMode::Static;
 	MotionOrientation motionOrientation = MotionOrientation::Automatic;
@@ -123,7 +132,8 @@ struct PresetInfo {
 
 const std::vector<PresetInfo> &presetList();
 
-// Returns the preset with the given id ("glass", "minimal", "neon", "editorial", "turntable").
+// Returns the preset with the given id ("glass", "minimal", "neon", "editorial", "turntable",
+// "apex", "halo", "frequency", "chromatic").
 // Unknown ids return Glass.
 Style makePreset(const std::string &id, LayoutMode layout);
 

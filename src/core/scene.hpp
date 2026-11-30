@@ -2,6 +2,8 @@
 #pragma once
 
 #include "raster.hpp"
+#include "shapes.hpp"
+#include "spectrum.hpp"
 
 #include <memory>
 #include <optional>
@@ -11,7 +13,7 @@ namespace tonearm {
 
 // One draw command for the compositor. Images are premultiplied.
 struct DrawOp {
-	enum class Kind { Image, RoundRect, Video } kind = Kind::Image;
+	enum class Kind { Image, RoundRect, Video, Arc } kind = Kind::Image;
 
 	// Image
 	ImagePtr image;
@@ -30,6 +32,22 @@ struct DrawOp {
 	Color color;             // straight alpha
 	float softness = 0;      // 0 = crisp anti-aliased edge; > 0 = blurred glow falloff in px
 
+	// Image and Video: up to two straight cuts (slanted artwork edges, wipes). A pixel
+	// is kept where every enabled half plane covers it. Not combined with rotation.
+	HalfPlane cuts[2];
+
+	// RoundRect: horizontal shear (positive leans the top right) and an optional
+	// vertical gradient from `color` at the bottom to `color2` at the top.
+	float skew = 0;
+	bool gradient = false;
+	Color color2;
+
+	// Arc (progress rings): round-capped stroke around `center`. `arcRadius` is the
+	// middle of the stroke; angles in radians, clockwise from 12 o'clock. Uses
+	// `color` and `softness` like RoundRect.
+	Vec2 center;
+	float arcRadius = 0, arcThickness = 0, arcStart = 0, arcSweep = 0;
+
 	// Image drawn only together with the video (scrim/stroke over animated artwork);
 	// skipped whenever the compositor has no video frame.
 	bool needsVideo = false;
@@ -44,6 +62,9 @@ struct DrawOp {
 	float feather = 0;
 };
 
+// Moves every position in an op (destination, rects, clip, cuts, arc center).
+void translateOp(DrawOp &op, float dx, float dy);
+
 // The host's animated artwork state for the current frame.
 struct MotionFrame {
 	std::string identity;    // track identity the loaded video belongs to
@@ -55,6 +76,8 @@ struct SceneInput {
 	const MediaSession *session = nullptr; // selected session, may be null
 	Clock::time_point now{};
 	MotionFrame motion;
+	// Frequency preset: band levels of the selected audio source (inactive when none).
+	SpectrumFrame spectrum;
 };
 
 struct LayerRequest {
@@ -101,6 +124,8 @@ public:
 	const std::shared_ptr<const LayerSet> &currentLayers() const { return cur_.layers; }
 	// Opacity of the animated artwork over the still cover, 0..1.
 	float videoMix() const { return videoMix_; }
+	// Frequency preset: the bars as currently displayed.
+	const SpectrumMeter &meter() const { return meter_; }
 
 private:
 	struct Deck {
@@ -118,6 +143,12 @@ private:
 	void emitImage(std::vector<DrawOp> &out, const LayerImage &li, float opacity, Vec2 shift, float scale = 1.0f) const;
 	void emitVideo(std::vector<DrawOp> &out, const LayerSet &set, float opacity, float scale, Vec2 shift = {}) const;
 	Rect transform(const Rect &r) const;
+	// A canvas-space half plane mapped like transform(), after an optional scale about
+	// `center` and a shift (as applied to the element it cuts).
+	HalfPlane screenPlane(const HalfPlane &h, Vec2 center = {}, float scale = 1.0f, Vec2 shift = {}) const;
+	// Apex, Halo, Frequency and Chromatic (scene_collection.cpp).
+	void buildCollectionFrame(double t, std::vector<DrawOp> &out);
+	void updateCollection(float dt, const SceneInput &in);
 	double duration(double baseMs) const;
 	uint64_t lastProvidedKey() const;
 	uint64_t providedKey_ = 0;
@@ -149,6 +180,7 @@ private:
 	double positionSec_ = 0, durationSec_ = 0;
 	bool timelineKnown_ = false;
 	float progressShown_ = 0;
+	float progressAtSwap_ = 0; // progress of the outgoing track when a transition starts
 	double pausedSince_ = -1;
 
 	// Visibility
@@ -157,6 +189,10 @@ private:
 	double appearChangedAt_ = -1e9;
 	float appearFrom_ = 0;
 	float dim_ = 0;             // paused dimming 0..1
+
+	// Frequency meter (display ballistics run on the render clock)
+	SpectrumMeter meter_;
+	bool spectrumActive_ = false;
 
 	// Animated artwork
 	float videoMix_ = 0;

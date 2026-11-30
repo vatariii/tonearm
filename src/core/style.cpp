@@ -16,6 +16,10 @@ const std::vector<PresetInfo> &presetList()
 		{"neon", "Neon"},
 		{"editorial", "Editorial"},
 		{"turntable", "Turntable"},
+		{"apex", "Apex"},
+		{"halo", "Halo"},
+		{"frequency", "Frequency"},
+		{"chromatic", "Chromatic"},
 	};
 	return list;
 }
@@ -59,6 +63,14 @@ const char *compositionId(Composition c)
 		return "editorial";
 	case Composition::Turntable:
 		return "turntable";
+	case Composition::Apex:
+		return "apex";
+	case Composition::Halo:
+		return "halo";
+	case Composition::Frequency:
+		return "frequency";
+	case Composition::Chromatic:
+		return "chromatic";
 	}
 	return "glass";
 }
@@ -73,11 +85,44 @@ Composition compositionFromId(const std::string &id)
 		return Composition::Editorial;
 	if (id == "turntable")
 		return Composition::Turntable;
+	if (id == "apex")
+		return Composition::Apex;
+	if (id == "halo")
+		return Composition::Halo;
+	if (id == "frequency")
+		return Composition::Frequency;
+	if (id == "chromatic")
+		return Composition::Chromatic;
 	return Composition::Glass;
 }
 
 void defaultSize(Composition c, LayoutMode layout, int &w, int &h)
 {
+	// The four newer presets each have their own proportions.
+	struct Sizes {
+		int cw, ch, ew, eh, sq, vw, vh;
+	};
+	const Sizes *sz = nullptr;
+	static const Sizes apex{500, 96, 640, 184, 380, 320, 480};
+	static const Sizes halo{500, 100, 640, 180, 380, 320, 500};
+	static const Sizes freq{520, 100, 680, 188, 380, 320, 500};
+	static const Sizes chroma{500, 104, 640, 200, 380, 320, 500};
+	switch (c) {
+	case Composition::Apex: sz = &apex; break;
+	case Composition::Halo: sz = &halo; break;
+	case Composition::Frequency: sz = &freq; break;
+	case Composition::Chromatic: sz = &chroma; break;
+	default: break;
+	}
+	if (sz) {
+		switch (layout) {
+		case LayoutMode::CompactHorizontal: w = sz->cw; h = sz->ch; break;
+		case LayoutMode::ExpandedHorizontal: w = sz->ew; h = sz->eh; break;
+		case LayoutMode::Square: w = h = sz->sq; break;
+		case LayoutMode::Vertical: w = sz->vw; h = sz->vh; break;
+		}
+		return;
+	}
 	if (c == Composition::Turntable) {
 		switch (layout) {
 		case LayoutMode::CompactHorizontal: w = 540; h = 132; break;
@@ -240,10 +285,128 @@ static Style turntable()
 	return s;
 }
 
+// Precision broadcast graphics: a graphite blade with a slanted cover, heavy italic
+// capitals and a segmented elapsed strip.
+static Style apex()
+{
+	Style s;
+	s.presetId = "apex";
+	s.composition = Composition::Apex;
+	s.cornerRadius = 2;
+	s.surfaceOpacity = 0.97f;
+	s.backdropBlur = 0;
+	s.shadowStrength = 0.5f;
+	s.borderOpacity = 0.10f;
+	s.glowStrength = 0.5f;            // the seam's light
+	s.surfaceColor = Color::hex("#0b0d10");
+	s.artworkRadius = 0;
+	s.artworkShadow = 0;
+	s.titleFont = {"Inter Display", 800, true, typeHeadline + 4, 0.0f, false, true};
+	s.artistFont = {"Inter", 600, false, typeBody, 0.0f, false, false};
+	s.albumFont = {"Inter", 500, false, typeSmall, 0.0f, false, false};
+	s.timeFont = {"IBM Plex Mono", 500, false, typeCaption, 0.02f, true, false};
+	s.titleColor = Color::hex("#ffffff");
+	s.artistColor = Color::hex("#e6ebefd9");
+	s.albumColor = Color::hex("#e6ebef8c");
+	s.progressHeight = 5;
+	s.noise = 0.006f;
+	return s;
+}
+
+// Quiet luxury: circular cover inside a fine elapsed ring, a soft artwork halo and
+// light display type.
+static Style halo()
+{
+	Style s;
+	s.presetId = "halo";
+	s.composition = Composition::Halo;
+	s.cornerRadius = 999; // capsule
+	s.surfaceOpacity = 0.94f;
+	s.backdropBlur = 0;
+	s.shadowStrength = 0.45f;
+	s.borderOpacity = 0.10f;
+	s.glowStrength = 0.6f;            // ambient halo
+	s.surfaceColor = Color::hex("#121016");
+	s.artworkRadius = 999;
+	s.artworkShadow = 0.5f;
+	s.titleFont = {"Inter Display", 300, false, typeDisplay - 2, -0.012f, false, false};
+	s.artistFont = {"Inter", 500, false, typeCaption + 0.5f, 0.14f, false, true};
+	s.albumFont = {"Inter", 400, false, typeSmall, 0.0f, false, false};
+	s.timeFont = {"Inter", 500, false, typeCaption, 0.06f, true, false};
+	s.titleColor = Color::hex("#fbf8ff");
+	s.artistColor = Color::hex("#fbf8ffb8");
+	s.albumColor = Color::hex("#fbf8ff80");
+	s.progressHeight = 3; // ring stroke
+	s.noise = 0.01f;
+	return s;
+}
+
+// Digital hi-fi: a dark instrument panel with an eight-band spectrum meter driven by
+// a user-selected OBS audio source.
+static Style frequency()
+{
+	Style s;
+	s.presetId = "frequency";
+	s.composition = Composition::Frequency;
+	s.cornerRadius = radiusMd + 2;
+	s.surfaceOpacity = 0.97f;
+	s.backdropBlur = 0;
+	s.shadowStrength = 0.5f;
+	s.borderOpacity = 0.12f;
+	s.artworkBackground = false;
+	s.surfaceColor = Color::hex("#121416");
+	s.artworkRadius = radiusSm;
+	s.artworkShadow = 0.45f;
+	s.titleFont = {"Inter Display", 700, false, typeHeadline + 2, -0.01f, false, false};
+	s.artistFont = {"Inter", 500, false, typeBody, 0.0f, false, false};
+	s.albumFont = {"Inter", 400, false, typeSmall, 0.0f, false, false};
+	s.timeFont = {"IBM Plex Mono", 500, false, typeCaption, 0.02f, true, false};
+	s.titleColor = Color::hex("#f5f7f6");
+	s.artistColor = Color::hex("#f5f7f6c7");
+	s.albumColor = Color::hex("#f5f7f685");
+	s.progressHeight = 3;
+	s.noise = 0.008f;
+	return s;
+}
+
+// Expressive color: an album-derived color field, a primary cover over palette-colored
+// sleeves and bold display type.
+static Style chromatic()
+{
+	Style s;
+	s.presetId = "chromatic";
+	s.composition = Composition::Chromatic;
+	s.cornerRadius = radiusXl;
+	s.surfaceOpacity = 1.0f;
+	s.backdropBlur = 0;
+	s.shadowStrength = 0.5f;
+	s.borderOpacity = 0.10f;
+	s.artworkRadius = radiusSm - 2;
+	s.artworkShadow = 0.8f;
+	s.titleFont = {"Inter Display", 700, false, typeDisplay, -0.022f, false, false};
+	s.artistFont = {"Inter", 500, false, typeBody + 1, -0.004f, false, false};
+	s.albumFont = {"Inter", 400, false, typeSmall, 0.0f, false, false};
+	s.timeFont = {"Inter", 500, false, typeCaption, 0.03f, true, false};
+	s.titleColor = Color::hex("#fffaf6");
+	s.artistColor = Color::hex("#fffaf6d6");
+	s.albumColor = Color::hex("#fffaf699");
+	s.progressHeight = 3;
+	s.noise = 0.012f;
+	return s;
+}
+
 Style makePreset(const std::string &id, LayoutMode layout)
 {
 	Style s;
-	if (id == "minimal")
+	if (id == "apex")
+		s = apex();
+	else if (id == "halo")
+		s = halo();
+	else if (id == "frequency")
+		s = frequency();
+	else if (id == "chromatic")
+		s = chromatic();
+	else if (id == "minimal")
 		s = minimal();
 	else if (id == "neon")
 		s = neon();
@@ -262,7 +425,7 @@ Style makePreset(const std::string &id, LayoutMode layout)
 		s.times = TimeDisplay::Hidden;
 		s.titleFont.sizePx = std::round(s.titleFont.sizePx * 0.82f);
 		s.artistFont.sizePx = std::round(s.artistFont.sizePx * 0.92f);
-		s.progressHeight = std::min(s.progressHeight, 3.0f);
+		s.progressHeight = std::min(s.progressHeight, s.composition == Composition::Apex ? 4.0f : 3.0f);
 	}
 	return s;
 }

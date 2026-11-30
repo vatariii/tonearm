@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "layout.hpp"
+#include "layout_internal.hpp"
 #include "turntable.hpp"
 
 #include <algorithm>
@@ -9,7 +10,7 @@ namespace tonearm {
 
 using namespace tokens;
 
-namespace {
+namespace lay {
 
 float lineHeightFor(const FontSpec &f)
 {
@@ -23,7 +24,7 @@ FontSpec scaled(FontSpec f, float u)
 	return f;
 }
 
-TextBox box(float x, float y, float w, const FontSpec &font, TextAlign align = TextAlign::Left)
+TextBox box(float x, float y, float w, const FontSpec &font, TextAlign align)
 {
 	TextBox t;
 	t.font = font;
@@ -160,7 +161,9 @@ void baseUnit(const Style &s, float &u)
 	u = std::clamp(u, 0.25f, 8.0f);
 }
 
-} // namespace
+} // namespace lay
+
+using namespace lay;
 
 namespace {
 Layout computeLayoutUnchecked(const Style &s, const LayoutContent &content)
@@ -187,6 +190,11 @@ Layout computeLayoutUnchecked(const Style &s, const LayoutContent &content)
 	const bool compact = s.layout == LayoutMode::CompactHorizontal;
 	const bool art = s.showArtwork && c.hasArtwork;
 	const Composition comp = s.composition;
+
+	if (comp == Composition::Apex || comp == Composition::Halo || comp == Composition::Frequency || comp == Composition::Chromatic) {
+		layoutCollection(L, s, c);
+		return L;
+	}
 
 	const float pad = std::round((compact ? space3 : (comp == Composition::Minimal ? space4 : space5)) * u);
 	const Rect inner = L.card.inset(pad);

@@ -2,11 +2,15 @@
 #pragma once
 
 #include "geometry.hpp"
+#include "shapes.hpp"
 #include "style.hpp"
+
+#include <cmath>
+#include <vector>
 
 namespace tonearm {
 
-enum class TextAlign { Left, Center };
+enum class TextAlign { Left, Center, Right };
 
 struct TextBox {
 	Rect rect;              // line box; height = font line height
@@ -52,6 +56,35 @@ struct Layout {
 	float progressRadius = 0;
 	bool progressVisible = false;
 
+	// Apex: the card's convex outline (chamfered blade) and the cover's slanted edges.
+	std::vector<Vec2> cardShape;  // empty: rounded rect `card`
+	HalfPlane artCuts[2];          // the artwork is also clipped by these
+	Vec2 seamA, seamB;             // luminous seam along the cover's slanted edge
+	float slant = 0;               // the preset's angle family (dx per dy)
+	Vec2 wipeNormal{1, 0}; // Apex: direction the track-change wipe travels (perpendicular to the seam)
+	int segments = 0;              // elapsed strip: segment count (0 = plain bar)
+	float segmentGap = 0;
+
+	// Halo: the elapsed ring around the circular cover.
+	Vec2 ringCenter;
+	float ringRadius = 0, ringWidth = 0;
+	bool ringVisible = false;
+
+	// Frequency: the spectrum meter well.
+	Rect meter;
+	int meterBands = 0;
+	float meterGap = 0, meterPad = 0;
+	bool meterVisible = false;
+
+	// Chromatic: palette-colored sleeves behind the primary cover.
+	struct Sleeve {
+		Rect rect;
+		float angle = 0;   // radians, clockwise
+		float radius = 0;
+	};
+	Sleeve sleeves[2];
+	int sleeveCount = 0;
+
 	// Overlay layouts draw a scrim from the artwork's deep color behind the text.
 	Rect scrim;
 	bool scrimVisible = false;
@@ -62,5 +95,14 @@ struct Layout {
 
 // Pure function: computes all element boxes for a style at its canvas size.
 Layout computeLayout(const Style &style, const LayoutContent &content);
+
+// Frequency: the rect of meter band `i` (0 = lowest frequency) in canvas coordinates.
+inline Rect meterBandRect(const Layout &L, int i)
+{
+	const Rect m{L.meter.x + L.meterPad, L.meter.y + L.meterPad, L.meter.w - 2 * L.meterPad, L.meter.h - 2 * L.meterPad};
+	const int n = L.meterBands > 0 ? L.meterBands : 1;
+	const float bw = (m.w - L.meterGap * (n - 1)) / n;
+	return {std::round(m.x + i * (bw + L.meterGap)), m.y, std::round(bw), m.h};
+}
 
 } // namespace tonearm

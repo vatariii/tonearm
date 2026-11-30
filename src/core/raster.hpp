@@ -5,6 +5,7 @@
 #include "image.hpp"
 #include "layout.hpp"
 #include "media.hpp"
+#include "shapes.hpp"
 #include "style.hpp"
 #include "text.hpp"
 
@@ -58,6 +59,9 @@ struct LayerSet {
 	LayerImage record;     // Turntable only: color-matched pressing, rotated on the GPU (never artwork)
 	LayerImage sheen;      // Turntable only: fixed studio light over the turning record
 	LayerImage arm;        // Turntable only: tonearm assembly, rotated about its bearing
+	LayerImage seam;       // Apex only: the luminous seam along the cover's slanted edge
+	LayerImage sleeves[2]; // Chromatic only: palette sleeves behind the cover (rotation baked in)
+	Color meterLow, meterHigh, meterPeak, meterRest; // Frequency bar colors (straight alpha)
 
 	// Animated artwork: where a video frame goes and how it is masked, plus the parts
 	// of the still artwork that must stay on top of it (scrim, edge stroke).
@@ -69,6 +73,7 @@ struct LayerSet {
 		float clipRadius = 0;
 		int featherEdge = 0;   // 0 none, 1 right edge, 2 bottom edge (Editorial hand-off)
 		float feather = 0;     // feather width in px
+		HalfPlane cuts[2];     // slanted edges (Apex)
 	} videoMask;
 	LayerImage artOverlay;
 	LayerImage title, artist, album, source;

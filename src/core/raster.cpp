@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "raster.hpp"
+#include "raster_collection.hpp"
 
 #include "motion.hpp"
 #include "turntable.hpp"
@@ -285,6 +286,8 @@ static LayerImage textLayer(TextEngine &te, const std::string &str, const TextBo
 	float x = box.rect.x;
 	if (!L.overflow && box.align == TextAlign::Center)
 		x = box.rect.x + std::round((box.rect.w - run.metrics.width) * 0.5f);
+	else if (!L.overflow && box.align == TextAlign::Right)
+		x = box.rect.right() - std::round(run.metrics.width);
 	const float y = box.rect.y + std::round((box.rect.h - run.metrics.lineHeight) * 0.5f);
 	if (glowAmount > 0) {
 		Image withGlow(run.image.width(), run.image.height());
@@ -340,6 +343,9 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 			set->accent = fromOklab(fromOklch(lch));
 		}
 	}
+	const bool collection = isCollection(comp);
+	if (collection)
+		tuneCollectionAccent(s, *set);
 
 	// --- Surface -------------------------------------------------------------
 	const int W = s.width, H = s.height;
@@ -348,12 +354,14 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 	const Rect card = L.card;
 	const bool drawSurface = s.showSurface;
 	if (drawSurface) {
-		if (s.shadowStrength > 0) {
+		if (s.shadowStrength > 0 && L.cardShape.empty()) {
 			const float k = s.shadowStrength;
 			// Two shadows: a tight contact shadow and a broad ambient one.
 			dropShadow(surface, card, L.cardRadius, 3.0f * u, 1.0f * u, Color{0, 0, 0, 0.28f * k});
 			dropShadow(surface, card, L.cardRadius, 22.0f * u, 9.0f * u, Color{0, 0, 0, 0.42f * k});
 		}
+		if (collection)
+			paintCollectionBackdrop(surface, s, *set, u);
 		Image cardImg(static_cast<int>(std::lround(card.w)), static_cast<int>(std::lround(card.h)));
 		switch (comp) {
 		case Composition::Glass:
@@ -384,12 +392,18 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 				turntable::drawPlinthHardware(cardImg, {L.armPivot.x - card.x, L.armPivot.y - card.y}, L.record.w * 0.5f);
 			break;
 		}
+		default:
+			paintCollectionCard(cardImg, s, c, *set, u);
+			break;
 		}
 		if (s.noise > 0)
 			addNoise(cardImg, s.noise, static_cast<uint32_t>(set->serial * 2654435761u));
-		applyRoundedMask(cardImg, L.cardRadius);
+		if (collection)
+			maskCollectionCard(cardImg, L);
+		else
+			applyRoundedMask(cardImg, L.cardRadius);
 		const float opacity = comp == Composition::Neon ? 1.0f : s.surfaceOpacity;
-		if (comp == Composition::Minimal || comp == Composition::Glass)
+		if (comp == Composition::Minimal || comp == Composition::Glass || collection)
 			multiplyAlpha(cardImg, opacity);
 
 		// Tone behind the text, measured from the actual pixels for contrast decisions.
@@ -409,7 +423,9 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 		}
 
 		// Inner hairline catches light along the edge.
-		if (s.borderOpacity > 0 && comp != Composition::Neon) {
+		if (collection) {
+			strokeCollectionCard(cardImg, s, *set, u);
+		} else if (s.borderOpacity > 0 && comp != Composition::Neon) {
 			strokeRoundRect(cardImg, {0, 0, card.w, card.h}, L.cardRadius, std::max(1.0f, u),
 					Paint::linear({0, 0}, {0, card.h},
 						      {{0, Color{1, 1, 1, s.borderOpacity}}, {1, Color{1, 1, 1, s.borderOpacity * 0.35f}}}));
@@ -471,6 +487,9 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 			set->surfaceTone = {t.r, t.g, t.b, 1};
 		}
 		applyRoundedMask(art, L.artRadius);
+		const Vec2 artOrigin{a.x, a.y};
+		if (L.artCuts[0].enabled || L.artCuts[1].enabled)
+			maskHalfPlanes(art, artOrigin, L.artCuts, 2);
 		// With animated artwork on, the scrim and edge stroke are also kept as their own
 		// layer, drawn over the video so text contrast and the preset's edge survive.
 		const bool overlay = wantsMotion(s) && !set->placeholder;
@@ -507,6 +526,10 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 			} else if (comp == Composition::Glass && !fill) {
 				strokeRoundRect(img, {0, 0, inLayer.w, inLayer.h}, L.artRadius, std::max(1.0f, u * 0.75f),
 						Paint::solid(Color{1, 1, 1, 0.12f}));
+			} else if (collection) {
+				finishCollectionArt(img, s, *set, u);
+				if (L.artCuts[0].enabled || L.artCuts[1].enabled)
+					maskHalfPlanes(img, artOrigin, L.artCuts, 2);
 			}
 		};
 		stroke(art);
@@ -535,7 +558,11 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 			m.featherEdge = side ? 1 : 2;
 			m.feather = (side ? L.art.w : L.art.h) * 0.32f; // same hand-off as editorialSurface
 		}
+		m.cuts[0] = L.artCuts[0];
+		m.cuts[1] = L.artCuts[1];
 	}
+	if (collection)
+		collectionLayers(s, c, *set, u);
 
 	// --- Turntable: platter, pressing, sheen and tonearm ----------------------
 	// Rendered once per track. Only the pressing and the arm move, as GPU rotations;
@@ -620,6 +647,20 @@ TimeLayers rasterizeTimes(const Style &s, const LayerSet &set, int elapsedSec, i
 		li.id = nextImageId();
 		return li;
 	};
+	if (isCollection(s.composition)) {
+		// The collection layouts place and align each label themselves.
+		auto aligned = [&](const TextBox &box, const std::string &str) {
+			LayerImage li = make(box, str, box.align == TextAlign::Right);
+			if (li.image && box.align == TextAlign::Center)
+				li.dst.x = std::round(box.rect.cx() - li.dst.w * 0.5f);
+			return li;
+		};
+		if (L.elapsed.visible)
+			t.elapsed = aligned(L.elapsed, formatTime(elapsedSec, false));
+		if (L.remaining.visible)
+			t.remaining = aligned(L.remaining, formatTime(remainingSec, true));
+		return t;
+	}
 	const bool both = L.elapsed.visible && L.remaining.visible;
 	const bool besides = L.remaining.visible && L.remaining.rect.x > L.progress.right();
 	if (L.elapsed.visible)

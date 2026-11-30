@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <functional>
 #include <vector>
 
 namespace tonearm {
@@ -102,6 +103,10 @@ void fillRoundRect(Image &dst, const Rect &r, float radius, const Paint &paint, 
 
 // Strokes the inside edge of a rounded rectangle.
 void strokeRoundRect(Image &dst, const Rect &r, float radius, float width, const Paint &paint, float opacity = 1.0f);
+
+// Fills any shape given its anti-aliased coverage (0..1) at a pixel center, within `bounds`.
+void fillCoverage(Image &dst, const Rect &bounds, const Paint &paint, const std::function<float(float, float)> &coverage,
+		  float opacity = 1.0f);
 
 // Renders a soft drop shadow of a rounded rectangle.
 void dropShadow(Image &dst, const Rect &r, float radius, float blurRadius, float offsetY, const Color &color);

@@ -38,10 +38,14 @@ private:
 	void drawImage(const DrawOp &op, gs_texture_t *tex);
 	void drawRoundRect(const DrawOp &op);
 	void drawVideo(const DrawOp &op, gs_texture_t *tex, bool needsSrgbEncode);
+	void drawArc(const DrawOp &op);
+	void setCuts(const DrawOp &op);
 	void collect();
 
 	gs_effect_t *effect_ = nullptr;
-	gs_technique_t *techLayer_ = nullptr, *techRect_ = nullptr, *techVideo_ = nullptr;
+	gs_technique_t *techLayer_ = nullptr, *techRect_ = nullptr, *techVideo_ = nullptr, *techArc_ = nullptr;
+	gs_eparam_t *pCut0_ = nullptr, *pCut1_ = nullptr, *pSkew_ = nullptr, *pColorTop_ = nullptr, *pUseGradient_ = nullptr,
+		    *pArc_ = nullptr;
 	gs_eparam_t *pVRadius_ = nullptr, *pVClip_ = nullptr, *pVClipRadius_ = nullptr, *pVFeather_ = nullptr,
 		  *pVideoNeedsSrgbEncode_ = nullptr;
 	gs_eparam_t *pImage_ = nullptr, *pOpacity_ = nullptr, *pDst_ = nullptr, *pClip_ = nullptr, *pFade_ = nullptr,

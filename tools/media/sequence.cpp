@@ -193,11 +193,8 @@ int main(int argc, char **argv)
 		Image img(canvasW + margin * 2, canvasH + margin * 2);
 		const float ox = static_cast<float>(margin + (canvasW - style.width) / 2);
 		const float oy = static_cast<float>(margin + (canvasH - style.height) / 2);
-		for (auto &op : ops) {
-			op.dst = op.dst.translated(ox, oy);
-			op.rect = op.rect.translated(ox, oy);
-			op.clipRect = op.clipRect.translated(ox, oy);
-		}
+		for (auto &op : ops)
+			translateOp(op, ox, oy);
 		executeOnCpu(img, ops);
 		char name[64];
 		std::snprintf(name, sizeof name, "/f%05d.png", frame++);

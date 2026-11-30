@@ -10,6 +10,10 @@ uniform float4 dst_rect;   // x, y, w, h of the quad in source pixels
 uniform float4 clip_rect;  // x0, y0, x1, y1 in source pixels
 uniform float2 fade;       // soft edge widths (left, right) in pixels
 uniform float use_clip;
+// Straight cuts (slanted artwork edges, wipes): nx, ny, c, enabled. Kept where
+// nx * x + ny * y + c >= 0, in source pixels. Mirrors halfPlaneCoverage().
+uniform float4 cut0;
+uniform float4 cut1;
 
 // Rounded rectangle
 uniform float4 color;      // premultiplied
@@ -17,6 +21,13 @@ uniform float2 rect_size;  // size of the drawn quad in pixels
 uniform float2 half_size;  // half extents of the shape
 uniform float radius;
 uniform float softness;
+uniform float skew;          // horizontal shear, positive leans the top right
+uniform float4 color_top;    // premultiplied; used when use_gradient > 0.5
+uniform float use_gradient;
+
+// Arc (progress ring): radius to the stroke middle, thickness, start, sweep (radians,
+// clockwise from 12 o'clock). Mirrors arcDistance() in src/core/shapes.cpp.
+uniform float4 arc;
 
 // Video (animated artwork). The texture is already cropped to the artwork box.
 uniform float v_radius;      // artwork corner radius
@@ -44,11 +55,20 @@ VertData VSDefault(VertData v_in)
 	return vert_out;
 }
 
+float cut_coverage(float4 h, float2 p)
+{
+	if (h.w < 0.5)
+		return 1.0;
+	return saturate(h.x * p.x + h.y * p.y + h.z + 0.5);
+}
+
 float4 PSLayer(VertData v_in) : TARGET
 {
 	float4 c = image.Sample(linear_clamp, v_in.uv) * opacity;
+	float2 pc = dst_rect.xy + v_in.uv * dst_rect.zw;
+	c *= min(cut_coverage(cut0, pc), cut_coverage(cut1, pc));
 	if (use_clip > 0.5) {
-		float2 p = dst_rect.xy + v_in.uv * dst_rect.zw;
+		float2 p = pc;
 		float m = step(clip_rect.x, p.x) * step(p.x, clip_rect.z) * step(clip_rect.y, p.y) * step(p.y, clip_rect.w);
 		if (fade.x > 0.0)
 			m *= saturate((p.x - clip_rect.x) / fade.x);
@@ -65,10 +85,8 @@ float sd_round_rect(float2 p, float2 h, float r)
 	return length(max(q, float2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - r;
 }
 
-float4 PSRoundRect(VertData v_in) : TARGET
+float soft_alpha(float d)
 {
-	float2 p = v_in.uv * rect_size - rect_size * 0.5;
-	float d = sd_round_rect(p, half_size, radius);
 	float a;
 	if (softness > 0.0) {
 		// Soft falloff approximating a blurred shape (used for glows).
@@ -78,7 +96,42 @@ float4 PSRoundRect(VertData v_in) : TARGET
 	} else {
 		a = saturate(0.5 - d);
 	}
-	return color * a;
+	return a;
+}
+
+// Mirrors skewedRoundRectDistance() in src/core/shapes.cpp.
+float4 PSRoundRect(VertData v_in) : TARGET
+{
+	float2 p = v_in.uv * rect_size - rect_size * 0.5;
+	p.x += skew * p.y;
+	float d = sd_round_rect(p, half_size, radius);
+	if (skew != 0.0 && abs(p.x) - half_size.x > abs(p.y) - half_size.y)
+		d *= 1.0 / sqrt(1.0 + skew * skew);
+	float4 c = color;
+	if (use_gradient > 0.5)
+		c = lerp(color_top, color, saturate(p.y / (half_size.y * 2.0) + 0.5));
+	return c * soft_alpha(d);
+}
+
+float4 PSArc(VertData v_in) : TARGET
+{
+	float2 p = v_in.uv * rect_size - rect_size * 0.5;
+	float len = length(p);
+	float d = abs(len - arc.x) - arc.y * 0.5;
+	const float tau = 6.28318530718;
+	if (arc.w < tau - 1e-4) {
+		float a = atan2(p.x, -p.y);
+		float rel = a - arc.z;
+		rel -= tau * floor(rel / tau);
+		if (arc.w <= 0.0) {
+			d = 1e6;
+		} else if (rel > arc.w) {
+			float2 e0 = arc.x * float2(sin(arc.z), -cos(arc.z));
+			float2 e1 = arc.x * float2(sin(arc.z + arc.w), -cos(arc.z + arc.w));
+			d = min(length(p - e0), length(p - e1)) - arc.y * 0.5;
+		}
+	}
+	return color * soft_alpha(d);
 }
 
 float coverage_round_rect(float2 p, float2 center, float2 h, float r)
@@ -116,6 +169,7 @@ float4 PSVideo(VertData v_in) : TARGET
 		float t = saturate(d / v_feather.y);
 		a *= t * t * (3.0 - 2.0 * t);
 	}
+	a *= min(cut_coverage(cut0, p), cut_coverage(cut1, p));
 	float4 c = image.Sample(linear_clamp, v_in.uv);
 	// The video source's actual OBS color space decides whether encoding is
 	// needed. 8-bit sRGB video must stay untouched; high-precision linear
@@ -141,6 +195,15 @@ technique Layer
 	{
 		vertex_shader = VSDefault(v_in);
 		pixel_shader  = PSLayer(v_in);
+	}
+}
+
+technique Arc
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSArc(v_in);
 	}
 }
 

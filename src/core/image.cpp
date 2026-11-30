@@ -402,6 +402,11 @@ void strokeRoundRect(Image &dst, const Rect &r, float radius, float width, const
 	});
 }
 
+void fillCoverage(Image &dst, const Rect &bounds, const Paint &paint, const std::function<float(float, float)> &coverage, float opacity)
+{
+	paintShape(dst, bounds, paint, opacity, coverage);
+}
+
 void dropShadow(Image &dst, const Rect &r, float radius, float blurRadius, float offsetY, const Color &color)
 {
 	if (color.a <= 0)

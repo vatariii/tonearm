@@ -3,6 +3,8 @@
 
 #include "motion.hpp"
 #include "animation.hpp"
+#include "raster_collection.hpp"
+#include "scene_internal.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +15,7 @@ using namespace tokens;
 
 namespace {
 
-enum Element { kSurface, kGlow, kArt, kTitle, kArtist, kAlbum, kSource, kProgress, kTimes };
+using namespace scene_detail;
 
 struct Choreography {
 	float outEnd;        // fraction of the transition when outgoing text is gone
@@ -37,6 +39,14 @@ Choreography choreographyFor(Composition c)
 		return {0.40f, 0.30f, {-10, 0}, {16, 0}, 1.0f, stagger * 1.4f};
 	case Composition::Turntable:
 		return {0.36f, 0.28f, {0, -4}, {0, 6}, 1.0f, stagger};
+	case Composition::Apex:
+		return {0.30f, 0.20f, {-8, 0}, {14, 0}, 1.0f, stagger * 0.8f};
+	case Composition::Halo:
+		return {0.38f, 0.30f, {0, -3}, {0, 5}, 0.94f, stagger * 1.2f};
+	case Composition::Frequency:
+		return {0.34f, 0.28f, {0, -4}, {0, 7}, 0.97f, stagger};
+	case Composition::Chromatic:
+		return {0.36f, 0.26f, {0, -5}, {0, 10}, 0.96f, stagger * 1.1f};
 	}
 	return {0.38f, 0.26f, {0, -6}, {0, 9}, 0.94f, stagger};
 }
@@ -69,6 +79,18 @@ uint64_t mixKey(const std::string &s, uint64_t a, uint64_t b)
 }
 
 } // namespace
+
+void translateOp(DrawOp &op, float dx, float dy)
+{
+	op.dst = op.dst.translated(dx, dy);
+	op.rect = op.rect.translated(dx, dy);
+	op.clipRect = op.clipRect.translated(dx, dy);
+	for (HalfPlane &h : op.cuts)
+		if (h.enabled)
+			h = translated(h, dx, dy);
+	op.center.x += dx;
+	op.center.y += dy;
+}
 
 Scene::Scene(const Style &style) : style_(style) {}
 
@@ -181,6 +203,8 @@ void Scene::update(double t, const SceneInput &in)
 		}
 	}
 
+	updateCollection(static_cast<float>(dt), in);
+
 	// Animated artwork: fades in over the still cover once the host has a frame for
 	// exactly the track on screen. A different track drops it at once (its still
 	// cover is underneath, so nothing flashes).
@@ -259,6 +283,7 @@ void Scene::provideLayers(uint64_t key, std::shared_ptr<LayerSet> set)
 			transitionKind_ = TransitionKind::Track;
 		prev_ = cur_;
 		transitionStart_ = lastT_;
+		progressAtSwap_ = timelineKnown_ ? progressShown_ : 0.0f;
 	} else {
 		prev_ = {};
 		transitionStart_ = -1e9;
@@ -304,6 +329,8 @@ bool Scene::animating(double t) const
 	    (spin_ > 0 || std::fabs(armVelocity_) > 0.0005f || std::fabs(armTarget_ - armAngle_) > 0.0005f))
 		return true;
 	if (std::fabs(appear_ - (targetVisible_ ? 1.0f : 0.0f)) > 0.001f)
+		return true;
+	if (style_.composition == Composition::Frequency && (spectrumActive_ || !meter_.resting()))
 		return true;
 	(void)t;
 	return false;
@@ -402,6 +429,9 @@ void Scene::emitVideo(std::vector<DrawOp> &out, const LayerSet &set, float opaci
 	op.clipRadius = m.clipRadius * gScale_;
 	op.featherEdge = m.featherEdge;
 	op.feather = m.feather * scale * gScale_;
+	for (int i = 0; i < 2; ++i)
+		if (m.cuts[i].enabled)
+			op.cuts[i] = screenPlane(m.cuts[i], {m.box.cx(), m.box.cy()}, scale, shift);
 	op.opacity = std::clamp(opacity * gOpacity_, 0.0f, 1.0f);
 	out.push_back(std::move(op));
 }
@@ -413,6 +443,26 @@ Rect Scene::transform(const Rect &r) const
 	const Rect &card = cur_.layers->layout.card;
 	const float cx = card.cx(), cy = card.cy();
 	return {cx + (r.x - cx) * gScale_, cy + (r.y - cy) * gScale_ + gDy_, r.w * gScale_, r.h * gScale_};
+}
+
+HalfPlane Scene::screenPlane(const HalfPlane &h, Vec2 center, float scale, Vec2 shift) const
+{
+	if (!h.enabled)
+		return h;
+	// A point maps as p' = c + (p - c) * s + d; the plane keeps its normal and
+	// c' = s * (n.c + h.c) - n.(c + d), which keeps distances in screen pixels.
+	auto map = [](const HalfPlane &in, Vec2 c, float s, Vec2 d) {
+		HalfPlane o = in;
+		const float nc = in.nx * c.x + in.ny * c.y;
+		o.c = s * (nc + in.c) - (nc + in.nx * d.x + in.ny * d.y);
+		return o;
+	};
+	HalfPlane out = map(h, center, scale, shift);
+	if (cur_.layers) {
+		const Rect &card = cur_.layers->layout.card;
+		out = map(out, {card.cx(), card.cy()}, gScale_, {0, gDy_});
+	}
+	return out;
 }
 
 void Scene::emitImage(std::vector<DrawOp> &out, const LayerImage &li, float opacity, Vec2 shift, float scale) const
@@ -475,6 +525,10 @@ void Scene::buildFrame(double t, std::vector<DrawOp> &out)
 	out.clear();
 	if (!cur_.layers || appear_ <= 0.001f)
 		return;
+	if (isCollection(style_.composition)) {
+		buildCollectionFrame(t, out);
+		return;
+	}
 
 	const LayerSet &C = *cur_.layers;
 	const LayerSet *P = prev_.layers.get();

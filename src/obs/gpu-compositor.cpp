@@ -51,6 +51,13 @@ bool GpuCompositor::init(const char *effectPath)
 	pVClipRadius_ = gs_effect_get_param_by_name(effect_, "v_clip_radius");
 	pVFeather_ = gs_effect_get_param_by_name(effect_, "v_feather");
 	pVideoNeedsSrgbEncode_ = gs_effect_get_param_by_name(effect_, "video_needs_srgb_encode");
+	techArc_ = gs_effect_get_technique(effect_, "Arc");
+	pCut0_ = gs_effect_get_param_by_name(effect_, "cut0");
+	pCut1_ = gs_effect_get_param_by_name(effect_, "cut1");
+	pSkew_ = gs_effect_get_param_by_name(effect_, "skew");
+	pColorTop_ = gs_effect_get_param_by_name(effect_, "color_top");
+	pUseGradient_ = gs_effect_get_param_by_name(effect_, "use_gradient");
+	pArc_ = gs_effect_get_param_by_name(effect_, "arc");
 	return techLayer_ && techRect_;
 }
 
@@ -94,6 +101,15 @@ void GpuCompositor::collect()
 	}
 }
 
+void GpuCompositor::setCuts(const DrawOp &op)
+{
+	struct vec4 c0, c1;
+	vec4_set(&c0, op.cuts[0].nx, op.cuts[0].ny, op.cuts[0].c, op.cuts[0].enabled ? 1.0f : 0.0f);
+	vec4_set(&c1, op.cuts[1].nx, op.cuts[1].ny, op.cuts[1].c, op.cuts[1].enabled ? 1.0f : 0.0f);
+	gs_effect_set_vec4(pCut0_, &c0);
+	gs_effect_set_vec4(pCut1_, &c1);
+}
+
 void GpuCompositor::drawImage(const DrawOp &op, gs_texture_t *tex)
 {
 	gs_effect_set_texture(pImage_, tex);
@@ -115,6 +131,7 @@ void GpuCompositor::drawImage(const DrawOp &op, gs_texture_t *tex)
 	}
 	gs_effect_set_vec4(pClip_, &clip);
 	gs_effect_set_vec2(pFade_, &fade);
+	setCuts(op);
 
 	gs_matrix_push();
 	if (std::fabs(op.rotation) > 0.0001f) {
@@ -139,9 +156,10 @@ void GpuCompositor::drawRoundRect(const DrawOp &op)
 {
 	if (op.color.a <= 0.0f || op.rect.empty())
 		return;
-	// Expand the quad so soft glows have room to fall off.
+	// Expand the quad so soft glows (and sheared corners) have room.
 	const float grow = op.softness > 0 ? op.softness * 2.0f : 1.0f;
-	const float qw = op.rect.w + grow * 2, qh = op.rect.h + grow * 2;
+	const float reach = std::fabs(op.skew) * op.rect.h * 0.5f;
+	const float qw = op.rect.w + (grow + reach) * 2, qh = op.rect.h + grow * 2;
 
 	struct vec4 c;
 	vec4_set(&c, op.color.r * op.color.a, op.color.g * op.color.a, op.color.b * op.color.a, op.color.a);
@@ -153,9 +171,14 @@ void GpuCompositor::drawRoundRect(const DrawOp &op)
 	gs_effect_set_vec2(pHalf_, &half);
 	gs_effect_set_float(pRadius_, std::min(op.radius, std::min(op.rect.w, op.rect.h) * 0.5f));
 	gs_effect_set_float(pSoftness_, op.softness);
+	gs_effect_set_float(pSkew_, op.skew);
+	struct vec4 top;
+	vec4_set(&top, op.color2.r * op.color2.a, op.color2.g * op.color2.a, op.color2.b * op.color2.a, op.color2.a);
+	gs_effect_set_vec4(pColorTop_, &top);
+	gs_effect_set_float(pUseGradient_, op.gradient ? 1.0f : 0.0f);
 
 	gs_matrix_push();
-	gs_matrix_translate3f(op.rect.x - grow, op.rect.y - grow, 0.0f);
+	gs_matrix_translate3f(op.rect.x - grow - reach, op.rect.y - grow, 0.0f);
 	gs_technique_begin(techRect_);
 	gs_technique_begin_pass(techRect_, 0);
 	gs_draw_sprite(nullptr, 0, static_cast<uint32_t>(std::ceil(qw)), static_cast<uint32_t>(std::ceil(qh)));
@@ -185,6 +208,7 @@ void GpuCompositor::drawVideo(const DrawOp &op, gs_texture_t *tex, bool needsSrg
 	struct vec4 tint;
 	vec4_set(&tint, op.color.r, op.color.g, op.color.b, op.color.a);
 	gs_effect_set_vec4(pColor_, &tint);
+	setCuts(op);
 
 	gs_matrix_push();
 	gs_matrix_translate3f(op.dst.x, op.dst.y, 0.0f);
@@ -194,6 +218,33 @@ void GpuCompositor::drawVideo(const DrawOp &op, gs_texture_t *tex, bool needsSrg
 		       static_cast<uint32_t>(std::max(1.0f, std::round(op.dst.h))));
 	gs_technique_end_pass(techVideo_);
 	gs_technique_end(techVideo_);
+	gs_matrix_pop();
+}
+
+void GpuCompositor::drawArc(const DrawOp &op)
+{
+	if (!techArc_ || op.color.a <= 0.0f || op.arcRadius <= 0.0f || op.arcThickness <= 0.0f)
+		return;
+	const float reach = op.arcRadius + op.arcThickness * 0.5f + (op.softness > 0 ? op.softness * 2.0f : 1.0f);
+	const float side = std::ceil(reach * 2.0f);
+	struct vec4 c;
+	vec4_set(&c, op.color.r * op.color.a, op.color.g * op.color.a, op.color.b * op.color.a, op.color.a);
+	gs_effect_set_vec4(pColor_, &c);
+	struct vec2 size;
+	vec2_set(&size, side, side);
+	gs_effect_set_vec2(pRectSize_, &size);
+	gs_effect_set_float(pSoftness_, op.softness);
+	struct vec4 a;
+	vec4_set(&a, op.arcRadius, op.arcThickness, op.arcStart, op.arcSweep);
+	gs_effect_set_vec4(pArc_, &a);
+
+	gs_matrix_push();
+	gs_matrix_translate3f(op.center.x - side * 0.5f, op.center.y - side * 0.5f, 0.0f);
+	gs_technique_begin(techArc_);
+	gs_technique_begin_pass(techArc_, 0);
+	gs_draw_sprite(nullptr, 0, static_cast<uint32_t>(side), static_cast<uint32_t>(side));
+	gs_technique_end_pass(techArc_);
+	gs_technique_end(techArc_);
 	gs_matrix_pop();
 }
 
@@ -218,6 +269,8 @@ void GpuCompositor::render(const std::vector<DrawOp> &ops, gs_texture_t *video, 
 		} else if (op.kind == DrawOp::Kind::Video) {
 			if (video)
 				drawVideo(op, video, videoNeedsSrgbEncode);
+		} else if (op.kind == DrawOp::Kind::Arc) {
+			drawArc(op);
 		} else {
 			drawRoundRect(op);
 		}
