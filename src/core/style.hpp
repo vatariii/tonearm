@@ -96,7 +96,9 @@ struct Style {
 	bool reducedMotion = false;
 	bool marquee = true;
 	float marqueeSpeed = 36;                  // logical px per second
-	float marqueePause = 2.4f;                // seconds held at the start of each loop
+	float marqueePause = 1.2f;                // seconds a long title rests at its start before moving
+	float marqueeEndHold = 1.6f;              // seconds it rests with its end in view before resetting
+	bool marqueeLoop = false;                 // continuous loop instead of a read-through cycle (comparison renders only)
 
 	// States
 	PausedBehavior paused = PausedBehavior::Dim;

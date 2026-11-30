@@ -54,7 +54,7 @@ Timelines are stored as *position at a sample time*. The sample time comes from 
 
 - **surface**: drop shadows and the card. Glass composites a heavily blurred, desaturated copy of the artwork (computed at 1/16 scale), tinted toward the artwork's deep tone, with a top sheen and bottom vignette. Editorial bakes a feathered full-bleed cover into a gradient that starts from the cover's own edge color. Neon is a dark surface lit by the accent. Minimal is a flat color. A light grain prevents gradient banding on stream encoders.
 - **art**: the cover with its own shadow, rounded mask and edge stroke.
-- **text**: one image per line, with tracking, tabular figures and uppercase where the preset asks. If a line is wider than its box and scrolling is on, the full line is rendered and the compositor scrolls it.
+- **text**: one image per line, with tracking, tabular figures and uppercase where the preset asks. If a line is wider than its box and scrolling is on, the full line is rendered and the compositor scrolls it: a reading hold, an eased glide to the end of the line, a hold, then a fade back to the start (one copy of the line, never a loop with a gap). Italic text gets extra margin so its overhang is not clipped.
 - **glow ring** (Neon): drawn as its own layer so it can animate.
 
 Palette extraction runs k-means (k = 5) in Oklab on a 24 × 24 thumbnail and picks a dominant, an accent (the most vivid usable cluster), a secondary and a deep tone. After the surface is rendered, Tonearm measures the average color of the pixels behind the text column and adjusts text and accent colors to reach the contrast targets, first by raising opacity and then lightness, so presets keep their character where possible.

@@ -47,6 +47,9 @@ struct Args {
 	std::string audio = "none"; // none | silence | synth | sine:<hz> | path to a .wav file
 	std::string fixture;        // generated cover with a difficult palette
 	bool unknownDuration = false;
+	bool marqueeLoop = false;
+	double frameFrom = 0.8;
+	std::string titleFont; // design studies: "Family:weight[:size[:tracking]]"
 };
 
 Args parse(int argc, char **argv)
@@ -99,6 +102,12 @@ Args parse(int argc, char **argv)
 			a.fixture = next();
 		else if (k == "--unknown-duration")
 			a.unknownDuration = true;
+		else if (k == "--title-font")
+			a.titleFont = next();
+		else if (k == "--marquee")
+			a.marqueeLoop = next() == "loop";
+		else if (k == "--from")
+			a.frameFrom = std::atof(next().c_str());
 		else if (k == "--size") {
 			const std::string v = next();
 			std::sscanf(v.c_str(), "%dx%d", &a.width, &a.height);
@@ -446,6 +455,22 @@ int main(int argc, char **argv)
 	style.height = static_cast<int>(std::lround(style.height * a.scale));
 	style.reducedMotion = a.reduced;
 	style.variant = a.variant;
+	style.marqueeLoop = a.marqueeLoop;
+	if (!a.titleFont.empty()) {
+		std::stringstream ss(a.titleFont);
+		std::string fam, wt, sz, tr;
+		std::getline(ss, fam, ':');
+		std::getline(ss, wt, ':');
+		std::getline(ss, sz, ':');
+		std::getline(ss, tr, ':');
+		style.titleFont.family = fam;
+		if (!wt.empty())
+			style.titleFont.weight = std::atoi(wt.c_str());
+		if (!sz.empty())
+			style.titleFont.sizePx = static_cast<float>(std::atof(sz.c_str()));
+		if (!tr.empty())
+			style.titleFont.trackingEm = static_cast<float>(std::atof(tr.c_str()));
+	}
 	const int margin = static_cast<int>(std::lround(a.margin * a.scale));
 
 	Harness h(style);
@@ -547,11 +572,11 @@ int main(int argc, char **argv)
 
 	if (a.mode == "marquee") {
 		std::filesystem::create_directories(a.outdir);
-		h.setTrack(3, PlaybackStatus::Playing, a.pos, 0);
+		h.setTrack(a.tracks.empty() && a.fixture.empty() ? 3 : a.track, PlaybackStatus::Playing, a.pos, 0);
 		int frame = 0;
 		for (double t = 0; t <= a.seconds + 1e-9; t += dt) {
 			h.step(t);
-			if (t >= 0.8) {
+			if (t >= a.frameFrom) {
 				char name[64];
 				std::snprintf(name, sizeof name, "/f%04d.png", frame++);
 				writePng(h.frame(t, margin, a.bg), a.outdir + name);

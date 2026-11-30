@@ -25,6 +25,8 @@ struct LayerImage {
 	Rect box;            // the logical element box (text line box, art rect)
 	bool overflow = false; // text wider than its box: scroll it
 	float naturalWidth = 0;
+	float emPx = 0;        // text: font size, for marquee spacing
+	float overhang = 0;    // text: ink past the advance width at the line end (italics)
 
 	bool valid() const { return image && !image->empty(); }
 };
@@ -73,6 +75,7 @@ struct LayerSet {
 		float clipRadius = 0;
 		int featherEdge = 0;   // 0 none, 1 right edge, 2 bottom edge (Editorial hand-off)
 		float feather = 0;     // feather width in px
+		float focusY = 0.5f;   // vertical anchor of the cover crop (matches the still)
 		HalfPlane cuts[2];     // slanted edges (Apex)
 	} videoMask;
 	LayerImage artOverlay;

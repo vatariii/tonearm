@@ -86,32 +86,60 @@ Field chromaticField(const Palette &p)
 	return f;
 }
 
+// Apex's panel: graphite with a controlled undertone from the cover, lit from the seam.
+// The cover's deep tone is pulled into a narrow lightness and chroma band so a black
+// cover still gives a dimensional panel and a vivid one never turns it into Neon.
+Color apexPanelBase(const Style &s, const LayerSet &set)
+{
+	Oklch d = lchOf(set.palette.deep);
+	Oklch base = lchOf(s.surfaceColor);
+	Oklch out;
+	const float chroma = std::clamp(d.C * 0.55f, 0.0f, 0.034f);
+	out.L = std::clamp(base.L + 0.045f, 0.17f, 0.22f);
+	out.C = chroma;
+	out.h = d.C > 0.012f ? d.h : base.h;
+	return fromLch(out);
+}
+
 void apexCard(Image &card, const Style &s, const LayerSet &set, float u)
 {
 	const Layout &L = set.layout;
 	const float w = static_cast<float>(card.width()), h = static_cast<float>(card.height());
-	const Color base = s.surfaceColor.mix(set.palette.deep, 0.16f);
+	const Color base = apexPanelBase(s, set);
 	const bool art = L.artVisible;
+	const bool horizontal = s.layout == LayoutMode::CompactHorizontal || s.layout == LayoutMode::ExpandedHorizontal;
 	const Vec2 sa = localPt(L.seamA, L.card), sb = localPt(L.seamB, L.card);
-	const float from = art ? std::max(sa.x, sb.x) : 0.0f;
-	fillRoundRect(card, {0, 0, w, h}, 0,
-		      Paint::linear({from, 0}, {w, h * 0.3f}, oklabStops(base.mix(Color{1, 1, 1, 1}, 0.045f), base.mix(Color{0, 0, 0, 1}, 0.22f), 5)));
+	const Color white{1, 1, 1, 1}, black{0, 0, 0, 1};
+	// Directional light: brightest just past the seam, falling off across the panel.
+	if (horizontal) {
+		const float from = art ? std::min(sa.x, sb.x) : 0.0f;
+		fillRoundRect(card, {0, 0, w, h}, 0,
+			      Paint::linear({from, 0}, {w, h * 0.25f}, oklabStops(base.mix(white, 0.05f), base.mix(black, 0.34f), 6)));
+	} else {
+		const float from = art ? std::min(sa.y, sb.y) : 0.0f;
+		fillRoundRect(card, {0, 0, w, h}, 0,
+			      Paint::linear({w * 0.1f, from}, {w * 0.3f, h}, oklabStops(base.mix(white, 0.05f), base.mix(black, 0.34f), 6)));
+	}
 	if (art) {
-		const bool horizontal = s.layout == LayoutMode::CompactHorizontal || s.layout == LayoutMode::ExpandedHorizontal;
+		// Light thrown by the seam onto the panel: a band parallel to the edge, tinted
+		// by the accent, that fades within a fraction of the card. No glow leaves the card.
 		if (horizontal) {
-			// One faint band parallel to the seam gives the blade some depth.
-			const float off = h * 0.10f, bw = h * 0.22f;
-			const std::vector<Vec2> band{{sa.x + off, h}, {sb.x + off, 0}, {sb.x + off + bw, 0}, {sa.x + off + bw, h}};
-			fillConvex(card, band, Paint::linear({sa.x + off, 0}, {sa.x + off + bw, 0}, {{0, Color{1, 1, 1, 0.035f}}, {1, Color{1, 1, 1, 0}}}));
+			const float bw = h * 0.55f;
+			const std::vector<Vec2> band{{sa.x, h}, {sb.x, 0}, {sb.x + bw, 0}, {sa.x + bw, h}};
+			const float nx = 1.0f / std::sqrt(1.0f + L.slant * L.slant), ny = L.slant * nx;
+			const Vec2 p0{sa.x, h}, p1{sa.x + bw * nx * nx, h + bw * nx * ny};
+			fillConvex(card, band, Paint::linear(p0, p1, {{0, set.accent.withAlpha(0.10f)}, {0.35f, set.accent.withAlpha(0.035f)}, {1, set.accent.withAlpha(0.0f)}}));
 		} else {
-			const float off = w * 0.04f, bw = w * 0.10f;
-			const std::vector<Vec2> band{{0, sa.y + off}, {w, sb.y + off}, {w, sb.y + off + bw}, {0, sa.y + off + bw}};
-			fillConvex(card, band, Paint::linear({0, sa.y + off}, {0, sa.y + off + bw}, {{0, Color{1, 1, 1, 0.03f}}, {1, Color{1, 1, 1, 0}}}));
+			const float bw = w * 0.30f;
+			const std::vector<Vec2> band{{0, sa.y}, {w, sb.y}, {w, sb.y + bw}, {0, sa.y + bw}};
+			const float n = 1.0f / std::sqrt(1.0f + L.slant * L.slant);
+			const Vec2 p0{0, sa.y}, p1{-bw * L.slant * n * n, sa.y + bw * n * n};
+			fillConvex(card, band, Paint::linear(p0, p1, {{0, set.accent.withAlpha(0.09f)}, {0.35f, set.accent.withAlpha(0.03f)}, {1, set.accent.withAlpha(0.0f)}}));
 		}
 	}
-	// A low accent light from the far corner, very restrained.
-	fillRoundRect(card, {0, 0, w, h}, 0,
-		      Paint::radial({w, h}, std::max(w, h) * 0.7f, {{0, set.accent.withAlpha(0.07f)}, {1, set.accent.withAlpha(0.0f)}}));
+	// A brushed top light and a grounded bottom edge give the panel thickness.
+	fillRoundRect(card, {0, 0, w, h * 0.35f}, 0, Paint::linear({0, 0}, {0, h * 0.35f}, {{0, Color{1, 1, 1, 0.05f}}, {1, Color{1, 1, 1, 0}}}));
+	fillRoundRect(card, {0, h * 0.6f, w, h * 0.4f}, 0, Paint::linear({0, h * 0.6f}, {0, h}, {{0, Color{0, 0, 0, 0}}, {1, Color{0, 0, 0, 0.22f}}}));
 	(void)u;
 }
 
@@ -121,30 +149,35 @@ void haloCard(Image &card, const Style &s, const LayerSet &set, float u)
 	const float w = static_cast<float>(card.width()), h = static_cast<float>(card.height());
 	const Vec2 c = localPt(L.ringCenter, L.card);
 	const bool frameless = s.variant == 1;
-	const Color base = s.surfaceColor.mix(set.palette.deep, 0.42f);
+	const bool horizontal = s.layout == LayoutMode::CompactHorizontal || s.layout == LayoutMode::ExpandedHorizontal;
+	// A night-sky tone taken from the cover: never lighter than dusk, never a flat black.
+	Oklch d = lchOf(set.palette.deep), a = lchOf(set.accent);
+	const float hue = d.C > 0.015f ? d.h : a.h;
+	const Color base = fromLch({0.185f, std::min(0.045f, std::max(d.C, a.C * 0.3f) * 0.7f), hue});
 	if (frameless) {
 		// Study B: no panel, only a soft shade under the text for legibility.
 		const Rect tc = localRect(L.textColumn, L.card);
 		fillRoundRect(card, {0, 0, w, h}, 0,
 			      Paint::radial({tc.x + tc.w * 0.35f, h * 0.5f}, std::max(tc.w * 0.75f, h), {{0, base.withAlpha(0.72f)}, {1, base.withAlpha(0.0f)}}));
-	} else {
-		const bool horizontal = s.layout == LayoutMode::CompactHorizontal || s.layout == LayoutMode::ExpandedHorizontal;
-		if (horizontal)
-			fillRoundRect(card, {0, 0, w, h}, 0,
-				      Paint::linear({c.x, 0}, {w, 0}, oklabStops(base.mix(set.accent, 0.07f), base.mix(Color{0, 0, 0, 1}, 0.18f), 5)));
-		else
-			fillRoundRect(card, {0, 0, w, h}, 0,
-				      Paint::linear({0, c.y}, {0, h}, oklabStops(base.mix(set.accent, 0.06f), base.mix(Color{0, 0, 0, 1}, 0.2f), 5)));
-		// Top light, as on a polished stone.
-		fillRoundRect(card, {0, 0, w, h * 0.5f}, 0,
-			      Paint::linear({0, 0}, {0, h * 0.5f}, {{0, Color{1, 1, 1, 0.045f}}, {1, Color{1, 1, 1, 0}}}));
+		return;
 	}
-	if (L.artVisible) {
+	const Color white{1, 1, 1, 1}, black{0, 0, 0, 1};
+	if (horizontal)
+		fillRoundRect(card, {0, 0, w, h}, 0, Paint::linear({c.x, 0}, {w, 0}, oklabStops(base.mix(white, 0.03f), base.mix(black, 0.30f), 6)));
+	else
+		fillRoundRect(card, {0, 0, w, h}, 0, Paint::linear({0, 0}, {0, h}, oklabStops(base.mix(white, 0.03f), base.mix(black, 0.32f), 6)));
+	if (L.ringRadius > 0 || L.artVisible) {
+		// The light field: a soft radial glow of the cover's own light behind the orbit,
+		// wide enough to be seen across the card but never brighter than a dusk sky.
 		const float r = L.ringRadius > 0 ? L.ringRadius : L.art.w * 0.5f;
-		const float g = std::clamp(s.glowStrength, 0.0f, 1.0f);
+		const float g = std::clamp(s.glowStrength / 0.6f, 0.0f, 1.6f);
+		const Oklch lit{0.56f, std::clamp(a.C * 0.85f, 0.02f, 0.12f), a.h};
+		const float reach = horizontal ? r * 4.6f : r * 2.6f;
 		fillRoundRect(card, {0, 0, w, h}, 0,
-			      Paint::radial(c, r * 2.1f, {{0, set.accent.withAlpha(0.26f * g)}, {0.45f, set.accent.withAlpha(0.10f * g)}, {1, set.accent.withAlpha(0)}}));
+			      Paint::radial(c, reach, {{0, fromLch(lit, 0.6f * g)}, {0.42f, fromLch(lit, 0.26f * g)}, {0.72f, fromLch(lit, 0.07f * g)}, {1, fromLch(lit, 0.0f)}}));
 	}
+	// A fine top light, as on polished stone, and a quiet floor under the text.
+	fillRoundRect(card, {0, 0, w, h * 0.45f}, 0, Paint::linear({0, 0}, {0, h * 0.45f}, {{0, Color{1, 1, 1, 0.05f}}, {1, Color{1, 1, 1, 0}}}));
 	(void)u;
 }
 
@@ -152,51 +185,80 @@ void frequencyCard(Image &card, const Style &s, const LayerSet &set, float u)
 {
 	const Layout &L = set.layout;
 	const float w = static_cast<float>(card.width()), h = static_cast<float>(card.height());
-	const Color base = s.surfaceColor.mix(set.accent, 0.025f);
+	// Anodized graphite, faintly warmed by the cover's accent, lit from above.
+	const Color base = s.surfaceColor.mix(set.accent, 0.04f);
+	const Color white{1, 1, 1, 1}, black{0, 0, 0, 1};
 	fillRoundRect(card, {0, 0, w, h}, 0,
-		      Paint::linear({0, 0}, {w * 0.2f, h}, {{0, base.mix(Color{1, 1, 1, 1}, 0.035f)}, {1, base.mix(Color{0, 0, 0, 1}, 0.16f)}}));
+		      Paint::linear({0, 0}, {w * 0.12f, h}, oklabStops(base.mix(white, 0.055f), base.mix(black, 0.2f), 5)));
+	fillRoundRect(card, {0, 0, w, std::min(h, 10 * u)}, 0,
+		      Paint::linear({0, 0}, {0, std::min(h, 10 * u)}, {{0, Color{1, 1, 1, 0.04f}}, {1, Color{1, 1, 1, 0}}}));
 	if (!L.meterVisible)
 		return;
 	const Rect m = localRect(L.meter, L.card);
+	const Rect b0 = localRect(meterBandRect(L, 0), L.card), b7 = localRect(meterBandRect(L, L.meterBands - 1), L.card);
+	const float hair = std::max(1.0f, 0.75f * u);
 	if (L.meterPad > 0) {
-		// The meter sits in a shallow well: darker floor, shade under the top lip and a
-		// hairline of light along the bottom edge.
-		const float r = std::min(std::round(7 * u), m.h * 0.2f);
-		fillRoundRect(card, m, r, Paint::solid(Color{0, 0, 0, 0.42f}));
-		fillRoundRect(card, m, r,
-			      Paint::linear({0, m.y}, {0, m.y + 8 * u}, {{0, Color{0, 0, 0, 0.38f}}, {1, Color{0, 0, 0, 0}}}));
-		strokeRoundRect(card, m, r, std::max(1.0f, 0.75f * u),
-				Paint::linear({0, m.y}, {0, m.bottom()}, {{0, Color{0, 0, 0, 0.3f}}, {0.6f, Color{1, 1, 1, 0.0f}}, {1, Color{1, 1, 1, 0.075f}}}));
-	} else {
+		// A recessed display: a shade darker than the panel, an inner shadow under the top
+		// lip and a fine line of light along the lower edge. Part of the material, not a box.
+		const float r = std::min(std::round(6 * u), m.h * 0.2f);
+		fillRoundRect(card, m, r, Paint::linear({0, m.y}, {0, m.bottom()}, {{0, Color{0, 0, 0, 0.30f}}, {1, Color{0, 0, 0, 0.16f}}}));
+		fillRoundRect(card, m, r, Paint::linear({0, m.y}, {0, m.y + 6 * u}, {{0, Color{0, 0, 0, 0.22f}}, {1, Color{0, 0, 0, 0}}}));
+		strokeRoundRect(card, m, r, hair,
+				Paint::linear({0, m.y}, {0, m.bottom()}, {{0, Color{0, 0, 0, 0.22f}}, {0.55f, Color{1, 1, 1, 0.0f}}, {1, Color{1, 1, 1, 0.09f}}}));
+	} else if (s.layout == LayoutMode::CompactHorizontal) {
 		// Compact: a hairline divider instead of a panel.
-		const float x = m.x - std::round(10 * u);
-		fillRoundRect(card, {x, m.y, std::max(1.0f, 0.75f * u), m.h}, 0,
+		const float x = m.x - std::round(12 * u);
+		fillRoundRect(card, {x, m.y, hair, m.h}, 0,
 			      Paint::linear({0, m.y}, {0, m.bottom()}, {{0, Color{1, 1, 1, 0}}, {0.5f, Color{1, 1, 1, 0.12f}}, {1, Color{1, 1, 1, 0}}}));
 	}
-	// Resting rails: the meter's channels are visible even in silence.
+	// Scale: faint level guides across the bars, so silence still reads as an instrument.
+	const float x0 = b0.x, x1 = b7.right();
+	const int guides = b0.h >= 34 * u ? 3 : (b0.h >= 18 * u ? 1 : 0);
+	for (int g = 1; g <= guides; ++g) {
+		const float gy = std::round(b0.bottom() - b0.h * g / (guides + 1.0f));
+		fillRoundRect(card, {x0, gy, x1 - x0, hair}, 0, Paint::solid(Color{1, 1, 1, 0.035f}));
+	}
+	// Unlit channels and the zero line each bar rises from.
 	for (int i = 0; i < L.meterBands; ++i) {
-		Rect b = localRect(meterBandRect(L, i), L.card);
-		fillRoundRect(card, b, std::min(1.5f * u, b.w * 0.5f), Paint::solid(Color{1, 1, 1, L.meterPad > 0 ? 0.05f : 0.07f}));
+		const Rect b = localRect(meterBandRect(L, i), L.card);
+		fillRoundRect(card, b, std::min(1.5f * u, b.w * 0.5f), Paint::solid(Color{1, 1, 1, 0.03f}));
+		const float fh = std::max(1.0f, std::round(1.5f * u));
+		fillRoundRect(card, {b.x, b.bottom() - fh, b.w, fh}, std::min(fh * 0.5f, b.w * 0.5f), Paint::solid(Color{1, 1, 1, 0.16f}));
 	}
 }
 
 void chromaticCard(Image &card, const Style &s, const LayerSet &set, float u)
 {
+	const Layout &L = set.layout;
 	const float w = static_cast<float>(card.width()), h = static_cast<float>(card.height());
 	const Field f = chromaticField(set.palette);
 	const bool horizontal = s.layout == LayoutMode::CompactHorizontal || s.layout == LayoutMode::ExpandedHorizontal;
-	fillRoundRect(card, {0, 0, w, h}, 0, Paint::linear({0, 0}, {w, h * (horizontal ? 1.0f : 1.0f)}, oklabStops(f.lit, f.deep, 8)));
-	// Two concentric discs from a corner: flat, poster-like planes of the same hue.
-	Oklch l = lchOf(f.lit);
-	l.L = std::min(0.9f, l.L + 0.08f);
-	const Color light = fromLch(l);
-	const Vec2 c = horizontal ? Vec2{w * 0.98f, -h * 0.55f} : Vec2{w * 1.05f, h * 0.02f};
-	const float r = horizontal ? h * 1.35f : std::max(w, h) * 0.5f;
-	fillRoundRect(card, {c.x - r * 1.35f, c.y - r * 1.35f, r * 2.7f, r * 2.7f}, r * 1.35f, Paint::solid(light.withAlpha(0.09f)));
-	fillRoundRect(card, {c.x - r, c.y - r, r * 2, r * 2}, r, Paint::solid(light.withAlpha(0.13f)));
-	// Soft top-left light and a deeper bottom edge under the progress row.
-	fillRoundRect(card, {0, 0, w, h}, 0, Paint::radial({0, 0}, std::max(w, h) * 0.7f, {{0, Color{1, 1, 1, 0.07f}}, {1, Color{1, 1, 1, 0}}}));
-	fillRoundRect(card, {0, h * 0.55f, w, h * 0.45f}, 0, Paint::linear({0, h * 0.55f}, {0, h}, {{0, Color{0, 0, 0, 0}}, {1, Color{0, 0, 0, 0.16f}}}));
+	// Base: the lit tone flowing into the deep tone, the light coming from the cover side.
+	const Vec2 g0 = horizontal ? Vec2{0, 0} : Vec2{w * 0.2f, 0};
+	const Vec2 g1 = horizontal ? Vec2{w, h * 0.6f} : Vec2{w * 0.8f, h};
+	fillRoundRect(card, {0, 0, w, h}, 0, Paint::linear(g0, g1, oklabStops(f.lit, f.deep, 8)));
+	// Sculpted color: a broad, soft pool of the sleeve tone behind the stack, so the
+	// cover sits in its own light, and a cooler secondary pool at the far corner that
+	// keeps the field from reading as a single flat gradient.
+	if (L.artVisible) {
+		const Vec2 c{L.art.cx() - L.card.x, L.art.cy() - L.card.y};
+		const float r = L.art.w * (horizontal ? 1.5f : 1.15f);
+		Oklch pool = lchOf(f.lit);
+		pool.L = std::min(0.75f, pool.L + 0.14f);
+		pool.C *= 1.05f;
+		fillRoundRect(card, {0, 0, w, h}, 0,
+			      Paint::radial(c, r, {{0, fromLch(pool, 0.42f)}, {0.5f, fromLch(pool, 0.14f)}, {1, fromLch(pool, 0.0f)}}));
+	}
+	{
+		Oklch far = lchOf(f.sleeveB);
+		far.L = std::max(far.L, 0.34f);
+		const Vec2 c = horizontal ? Vec2{w * 1.02f, h * 1.1f} : Vec2{w * 1.0f, h * 1.02f};
+		const float r = horizontal ? w * 0.42f : std::max(w, h) * 0.55f;
+		fillRoundRect(card, {0, 0, w, h}, 0, Paint::radial(c, r, {{0, fromLch(far, 0.30f)}, {1, fromLch(far, 0.0f)}}));
+	}
+	// Soft top light and a deeper floor under the progress row.
+	fillRoundRect(card, {0, 0, w, h * 0.5f}, 0, Paint::linear({0, 0}, {0, h * 0.5f}, {{0, Color{1, 1, 1, 0.05f}}, {1, Color{1, 1, 1, 0}}}));
+	fillRoundRect(card, {0, h * 0.55f, w, h * 0.45f}, 0, Paint::linear({0, h * 0.55f}, {0, h}, {{0, Color{0, 0, 0, 0}}, {1, Color{0, 0, 0, 0.18f}}}));
 	(void)u;
 }
 
@@ -357,26 +419,33 @@ void collectionLayers(const Style &s, const DisplayContent &c, LayerSet &set, fl
 {
 	const Layout &L = set.layout;
 	if (s.composition == Composition::Apex && L.artVisible && !set.placeholder) {
-		// The seam: a narrow line of the accent along the cover's edge, with a tight glow.
-		const float wd = std::max(1.5f, std::round(2.0f * u * 2) / 2);
-		const float glowR = 4.0f * u;
+		// The seam: a crisp, narrow line of light along the cover's edge, a tight inner
+		// glow and a broad, faint secondary glow. All of it is masked to the blade.
+		const float wd = std::max(1.0f, std::round(1.5f * u * 2) / 2);
+		const float glowR = 3.0f * u, wideR = 9.0f * u;
 		const bool horizontal = s.layout == LayoutMode::CompactHorizontal || s.layout == LayoutMode::ExpandedHorizontal;
 		const Vec2 a = L.seamA, b = L.seamB;
 		std::vector<Vec2> line = horizontal ? std::vector<Vec2>{a, b, {b.x + wd, b.y}, {a.x + wd, a.y}}
 						    : std::vector<Vec2>{a, b, {b.x, b.y + wd}, {a.x, a.y + wd}};
 		const Rect bb = boundsOf(line);
-		const int pad = static_cast<int>(std::ceil(glowR * 2.5f)) + 2;
+		const int pad = static_cast<int>(std::ceil(wideR * 2.5f)) + 2;
 		Image img(static_cast<int>(std::ceil(bb.w)) + pad * 2, static_cast<int>(std::ceil(bb.h)) + pad * 2);
 		const Rect origin{std::floor(bb.x) - pad, std::floor(bb.y) - pad, static_cast<float>(img.width()), static_cast<float>(img.height())};
 		std::vector<Vec2> local;
 		for (const Vec2 &p : line)
 			local.push_back(localPt(p, origin));
+		const float g = std::clamp(s.glowStrength, 0.0f, 1.0f);
+		Image wide(img.width(), img.height());
+		fillConvex(wide, local, Paint::solid(set.accent));
+		blur(wide, wideR);
+		multiplyAlpha(wide, 0.55f * g);
+		composite(img, wide, 0, 0);
 		Image glowImg(img.width(), img.height());
 		fillConvex(glowImg, local, Paint::solid(set.accent));
 		blur(glowImg, glowR);
-		multiplyAlpha(glowImg, 0.75f * std::clamp(s.glowStrength, 0.0f, 1.0f));
+		multiplyAlpha(glowImg, 0.8f * g);
 		composite(img, glowImg, 0, 0);
-		fillConvex(img, local, Paint::solid(set.accent.mix(Color{1, 1, 1, 1}, 0.3f)));
+		fillConvex(img, local, Paint::solid(set.accent.mix(Color{1, 1, 1, 1}, 0.45f)));
 		// Keep the seam inside the blade.
 		std::vector<Vec2> card;
 		for (const Vec2 &p : L.cardShape)
@@ -401,14 +470,26 @@ void collectionLayers(const Style &s, const DisplayContent &c, LayerSet &set, fl
 			Image img(static_cast<int>(std::ceil(rb.w)) + pad * 2, static_cast<int>(std::ceil(rb.h)) + pad * 2);
 			const Rect origin{std::floor(rb.x) - pad, std::floor(rb.y) - pad, static_cast<float>(img.width()), static_cast<float>(img.height())};
 			const Rect lr = localRect(sl.rect, origin);
+			// Two shadows: a broad directional one (light from the upper left) and a tight
+			// contact shadow where the sleeve rests on the one beneath it.
 			Image sh(img.width(), img.height());
-			fillRotatedRoundRect(sh, lr.translated(0, 5 * u), sl.radius, sl.angle, Paint::solid(Color{0, 0, 0, 0.42f * s.artworkShadow}));
+			fillRotatedRoundRect(sh, lr.translated(2.5f * u, 6 * u), sl.radius, sl.angle, Paint::solid(Color{0, 0, 0, 0.40f * s.artworkShadow}));
 			blur(sh, blurR);
 			composite(img, sh, 0, 0);
+			Image contact(img.width(), img.height());
+			fillRotatedRoundRect(contact, lr.translated(0.5f * u, 1.5f * u), sl.radius, sl.angle, Paint::solid(Color{0, 0, 0, 0.45f * s.artworkShadow}));
+			blur(contact, 2.0f * u);
+			composite(img, contact, 0, 0);
+			// Board thickness: a darker body offset under the face shows the sleeve's edge.
+			Oklch edgeTone = lchOf(col);
+			edgeTone.L *= 0.62f;
+			fillRotatedRoundRect(img, lr.translated(0.6f * u, 1.6f * u), sl.radius, sl.angle, Paint::solid(fromLch(edgeTone)));
 			Oklch top = lchOf(col);
-			top.L = std::min(0.95f, top.L + 0.06f);
+			top.L = std::min(0.95f, top.L + 0.07f);
+			Oklch bot = lchOf(col);
+			bot.L = std::max(0.0f, bot.L - 0.05f);
 			fillRotatedRoundRect(img, lr, sl.radius, sl.angle,
-					     Paint::linear({0, lr.y}, {0, lr.bottom()}, oklabStops(fromLch(top), col, 4)));
+					     Paint::linear({lr.x, lr.y}, {lr.x + lr.w * 0.4f, lr.bottom()}, oklabStops(fromLch(top), fromLch(bot), 5)));
 			// Edge light so each sleeve reads as card stock, not a flat shape.
 			Image edge(img.width(), img.height());
 			fillRotatedRoundRect(edge, lr, sl.radius, sl.angle, Paint::solid(Color{1, 1, 1, 0.22f}));
@@ -444,7 +525,7 @@ void collectionLayers(const Style &s, const DisplayContent &c, LayerSet &set, fl
 		set.meterHigh = fromLch(hi);
 		set.meterLow = fromLch(lo);
 		set.meterPeak = fromLch(pk);
-		set.meterRest = Color{1, 1, 1, L.meterPad > 0 ? 0.045f : 0.07f};
+		set.meterRest = Color{1, 1, 1, 0.03f};
 	}
 	(void)c;
 }

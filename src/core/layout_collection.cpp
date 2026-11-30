@@ -92,6 +92,10 @@ void apexSegments(Layout &L, float u)
 	const float pitch = std::max(gap + 3.0f, R(std::max(15.0f * u, h * 3.2f)));
 	L.segments = std::max(4, static_cast<int>(std::floor((L.progress.w + gap) / pitch)));
 	L.segmentGap = gap;
+	// Whole-pixel segments: every slot and every gutter gets the same width, so the
+	// strip reads as an even rhythm instead of alternating soft and sharp edges.
+	const float sw = std::floor((L.progress.w - gap * (L.segments - 1)) / L.segments);
+	L.progress.w = sw * L.segments + gap * (L.segments - 1);
 	L.progressRadius = std::min(1.0f * u, h * 0.25f);
 }
 
@@ -190,16 +194,16 @@ void layoutApex(Layout &L, const Style &s, LayoutContent &c)
 			const float sw = std::max(0.0f, rightEdge - sx);
 			L.progressVisible = true;
 			L.progress = {R(sx), R(sy), R(sw), stripH};
+			apexSegments(L, u);
 			if (!compact)
-				timesRow(L, s, c, R(sx), R(sy + stripH + space2 * u), R(sw));
+				timesRow(L, s, c, R(sx), R(sy + stripH + space2 * u), L.progress.w);
 		}
 		L.textColumn = {textX, inner.y, textW, inner.h};
-		apexSegments(L, u);
 		return;
 	}
 
 	// Square and vertical: the cover spans the card's width with a slanted lower edge
-	// that rises to the right; the text block sits underneath.
+	// that rises to the right; the text block sits underneath as one group.
 	const bool vertical = s.layout == LayoutMode::Vertical;
 	const Rect inner = C.inset(pad);
 	const float stripH = std::max(2.0f, R(s.progressHeight * u));
@@ -209,7 +213,7 @@ void layoutApex(Layout &L, const Style &s, LayoutContent &c)
 		if (showTimes(s, c))
 			progH += R(space2 * u) + lineHeightFor(scaled(s.timeFont, u));
 	}
-	const float gapP = progH > 0 ? R(space4 * u) : 0;
+	const float gapP = progH > 0 ? R((vertical ? space5 : space4) * u) : 0;
 	fitText(s, c, u, inner.h * 0.42f);
 	const float block = textBlockHeight(s, c, u);
 	// One angle family: the cover's lower edge and both chamfers share the slope m.
@@ -225,42 +229,66 @@ void layoutApex(Layout &L, const Style &s, LayoutContent &c)
 		const float n = std::sqrt(1.0f + m * m);
 		L.wipeNormal = {m / n, 1.0f / n};
 	}
+	// Space between the seam (at the text's left edge) and the title's cap height.
+	const float seamGapV = R((vertical ? space6 : space5) * u);
+	const float group = block + gapP + progH;
 	float textTop = inner.y;
 	if (art) {
 		const float rise = R(C.w * m);
-		const float textNeed = block + gapP + progH + pad * 2 + R(space2 * u);
-		const float artH = std::max(8.0f, std::min(vertical ? C.w * 0.98f : C.h * 0.60f, C.h - textNeed - rise * 0.5f));
+		// The cover takes everything the text group does not need, so the crop window
+		// stays as close to square as the card allows and the panel never looks like
+		// leftover space.
+		const float textNeed = seamGapV + group + pad;
+		const float artH = std::max(8.0f, C.h - textNeed - rise * 0.5f);
 		const float yl = C.y + artH + rise * 0.5f, yr = C.y + artH - rise * 0.5f; // edge height at left and right
 		L.artVisible = true;
 		L.artPlacement = ArtPlacement::Fill;
+		// A wide window crops the cover hard; keep its upper part (titles, faces) in view.
+		L.artFocusY = vertical ? 0.35f : 0.2f;
 		L.art = {C.x, C.y, C.w, R(yl - C.y) + 1};
 		L.artRadius = 0;
 		L.artCuts[0] = halfPlaneThrough({C.x, yl}, {C.right(), yr}, {C.cx(), C.y});
 		L.artCuts[1] = tlCutV;
 		L.seamA = {C.x, yl};
 		L.seamB = {C.right(), yr};
-		textTop = yl + R((vertical ? space5 : space4) * u);
+		textTop = yl + seamGapV;
 	}
 	const float avail = inner.bottom() - textTop;
-	const float y0 = textTop + std::max(0.0f, R((avail - progH - gapP - block) * (art ? 0.0f : 0.45f)));
+	const float y0 = textTop + std::max(0.0f, R((avail - group) * (art ? 0.5f : 0.45f)));
 	const float rightEdge = inner.right();
-	stackText(L, s, c, inner.x, y0, rightEdge - inner.x, TextAlign::Left, false);
+	const float bottom = stackText(L, s, c, inner.x, y0, rightEdge - inner.x, TextAlign::Left, false);
 	if (progH > 0) {
-		// Bottom-anchored strip; the bottom-right chamfer shortens it slightly.
-		const float sy = inner.bottom() - progH;
+		// The strip follows the text; the bottom-right chamfer shortens it.
+		const float sy = R(bottom + gapP);
 		const float brW = C.w * (blade ? 0.3f : 0.24f);
-		const float sw = std::max(0.0f, std::min(rightEdge, C.right() - brW + (C.bottom() - (sy + stripH)) / m) - inner.x - R(space2 * u));
+		const float rowBottom = sy + progH;
+		const float chamferX = C.right() - brW + (C.bottom() - rowBottom) / m;
+		const float sw = std::max(0.0f, std::min(rightEdge, chamferX - R(space2 * u)) - inner.x);
 		L.progressVisible = true;
-		L.progress = {inner.x, R(sy), R(sw), stripH};
-		timesRow(L, s, c, inner.x, R(sy + stripH + space2 * u), R(sw));
+		L.progress = {inner.x, sy, R(sw), stripH};
+		apexSegments(L, u);
+		timesRow(L, s, c, inner.x, R(sy + stripH + space2 * u), L.progress.w);
 	}
 	L.textColumn = {inner.x, y0, rightEdge - inner.x, inner.bottom() - y0};
 	(void)cardPlanes;
-	apexSegments(L, u);
 }
 
 // ---------------------------------------------------------------------------
 // Halo
+
+// Elapsed and remaining side by side from x, both left aligned (Halo's inline times).
+void timesInline(Layout &L, const Style &s, const LayoutContent &c, float x, float y, float gap)
+{
+	if (!showTimes(s, c))
+		return;
+	const FontSpec tf = scaled(s.timeFont, L.unit);
+	const float tw = R(tf.sizePx * 3.0f);
+	const bool both = s.times == TimeDisplay::Both;
+	L.elapsed = box(x, y, tw, tf, TextAlign::Left);
+	L.remaining = box(both ? x + tw + gap : x, y, tw, tf, TextAlign::Left);
+	L.elapsed.visible = s.times == TimeDisplay::Elapsed || both;
+	L.remaining.visible = s.times == TimeDisplay::Remaining || both;
+}
 
 void layoutHalo(Layout &L, const Style &s, LayoutContent &c)
 {
@@ -272,10 +300,11 @@ void layoutHalo(Layout &L, const Style &s, LayoutContent &c)
 	const float ringW = std::max(1.5f, std::round(s.progressHeight * u * 2.0f) / 2.0f);
 	const bool ring = s.showProgress && c.hasTimeline && art;
 
-	auto disc = [&](Vec2 center, float outer) {
-		// outer: radius available for ring + gaps + cover
-		const float edge = R(outer * (compact ? 0.10f : 0.085f));
-		const float artGap = std::max(2.0f, R(outer * (compact ? 0.075f : 0.06f)));
+	// The orbit: cover, a clear gap, then the ring, inside `outer`. The gap between the
+	// cover's edge and the ring is wide enough that the ring never reads as a border.
+	auto disc = [&](Vec2 center, float outer, float edgeK, float gapK) {
+		const float edge = R(outer * edgeK);
+		const float artGap = std::max(3.0f, R(outer * gapK));
 		L.ringCenter = center;
 		L.ringWidth = ringW;
 		L.ringRadius = outer - edge - ringW * 0.5f;
@@ -295,73 +324,79 @@ void layoutHalo(Layout &L, const Style &s, LayoutContent &c)
 		const float capR = C.h * 0.5f;
 		float textX = C.x + R(space6 * u);
 		if (art) {
-			disc({C.x + capR, C.cy()}, capR);
-			textX = C.x + capR * 2 + R((compact ? space2 : space3) * u);
+			disc({C.x + capR, C.cy()}, capR, compact ? 0.12f : 0.10f, compact ? 0.085f : 0.07f);
+			textX = C.x + capR * 2 + R((compact ? space1 : space2) * u);
 		}
-		const float rightPad = R(capR * (compact ? 0.55f : 0.5f));
+		const float rightPad = R(capR * (compact ? 0.62f : 0.55f));
 		const float textW = std::max(0.0f, C.right() - rightPad - textX);
 		const float innerH = C.h - R(space3 * u) * 2;
-		fitText(s, c, u, innerH);
+		// Expanded: times sit under the text as part of the same group, never marooned
+		// at the far end of the capsule.
+		const bool times = !compact && showTimes(s, c);
+		const FontSpec tf = scaled(s.timeFont, u);
+		const float timeGap = R(space3 * u);
+		const float timeH = times ? lineHeightFor(tf) + timeGap : 0.0f;
+		fitText(s, c, u, innerH - timeH);
 		const float block = textBlockHeight(s, c, u);
-		const float y0 = C.y + R((C.h - block) * 0.5f) - R(u);
-		stackText(L, s, c, textX, y0, textW, TextAlign::Left, false);
-		// Times share the last text line, right aligned; that line gives up the room.
-		if (!compact && showTimes(s, c) && c.hasTimeline) {
-			TextBox *last = L.album.visible ? &L.album : (L.artist.visible ? &L.artist : &L.title);
-			const FontSpec tf = scaled(s.timeFont, u);
-			const float tw = R(tf.sizePx * 3.4f);
-			const bool both = s.times == TimeDisplay::Both;
-			const float gap = R(space2 * u);
-			const float rowW = both ? tw * 2 + gap : tw;
-			const float ty = last->rect.y + last->rect.h - lineHeightFor(tf) - R(u * 0.5f);
-			timesRow(L, s, c, textX + textW - rowW, ty, rowW);
-			if (both) {
-				L.elapsed.align = TextAlign::Right;
-			}
-			last->rect.w = std::max(0.0f, last->rect.w - rowW - R(space4 * u));
-		}
+		// Optical centring: the title's cap height sits a little lower than its line box,
+		// so the group rides one pixel high.
+		const float y0 = C.y + R((C.h - block - timeH) * 0.5f) - R(u);
+		const float bottom = stackText(L, s, c, textX, y0, textW, TextAlign::Left, false);
+		if (times)
+			timesInline(L, s, c, textX, R(bottom + timeGap), R(space3 * u));
 		L.textColumn = {textX, C.y, textW, C.h};
 		return;
 	}
 
-	// Square and vertical: the ring anchors the top; text is centered underneath.
+	// Square and vertical: one centred group (orbit, title, artist, album, times),
+	// with the spare height split evenly so nothing is stranded at either end.
 	const bool vertical = s.layout == LayoutMode::Vertical;
-	L.cardRadius = std::min(R((vertical ? 30.0f : 34.0f) * u), std::min(C.w, C.h) * 0.5f);
-	const float pad = R(space6 * u);
+	L.cardRadius = std::min(R((vertical ? 36.0f : 40.0f) * u), std::min(C.w, C.h) * 0.5f);
+	const float pad = R((vertical ? space6 : space5) * u);
 	const Rect inner = C.inset(pad);
 	fitText(s, c, u, inner.h * 0.4f);
 	const float block = textBlockHeight(s, c, u);
 	const FontSpec tf = scaled(s.timeFont, u);
-	const float timeH = showTimes(s, c) && c.hasTimeline ? lineHeightFor(tf) + R(space3 * u) : 0;
+	const float timeGap = R(space3 * u);
+	const float timeH = showTimes(s, c) && c.hasTimeline ? lineHeightFor(tf) + timeGap : 0;
 	const float textH = block + timeH;
 	float y = inner.y;
 	if (art) {
-		const float gapText = R((vertical ? space8 : space5) * u);
+		const float gapText = R((vertical ? space6 : space4) * u);
 		const float room = inner.h - textH - gapText;
-		const float outer = std::floor(std::max(4.0f, std::min(inner.w * (vertical ? 0.5f : 0.42f), room * 0.5f)));
-		const float cy = inner.y + std::max(outer, R((room - outer * 2) * (vertical ? 0.42f : 0.5f)) + outer);
-		disc({C.cx(), R(cy)}, outer);
-		y = R(cy + outer + gapText);
+		const float outer = std::floor(std::max(4.0f, std::min(inner.w * (vertical ? 0.5f : 0.36f), room * 0.5f)));
+		const float groupH = outer * 2 + gapText + textH;
+		const float top = inner.y + std::max(0.0f, R((inner.h - groupH) * (vertical ? 0.44f : 0.5f)));
+		disc({C.cx(), top + outer}, outer, 0.035f, 0.055f);
+		y = R(top + outer * 2 + gapText);
 	} else {
 		y = inner.y + R((inner.h - textH) * 0.5f);
 	}
 	const float bottom = stackText(L, s, c, inner.x, y, inner.w, TextAlign::Center, false);
 	if (timeH > 0)
-		timesCentered(L, s, c, C.cx(), R(bottom + space3 * u), R(space5 * u));
+		timesCentered(L, s, c, C.cx(), R(bottom + timeGap), R(space4 * u));
 	L.textColumn = {inner.x, y, inner.w, bottom + timeH - y};
 }
 
 // ---------------------------------------------------------------------------
 // Frequency
 
-void meterIn(Layout &L, const Rect &r, float u, bool well)
+// `well`: a recessed display with its own inner padding (Expanded); otherwise a lane
+// drawn straight on the card's material.
+void meterIn(Layout &L, const Rect &r, float u, bool well, float gapK = 0.36f)
 {
 	L.meter = r;
 	L.meterBands = 8;
-	L.meterPad = well ? std::max(3.0f, R(std::min(r.w, r.h) * 0.09f)) : 0.0f;
+	L.meterPad = well ? std::max(3.0f, R(std::min(r.w, r.h) * 0.085f)) : 0.0f;
 	const float inner = r.w - L.meterPad * 2;
-	L.meterGap = std::max(1.0f, R(inner / 8.0f * (well ? 0.34f : 0.4f)));
-	L.meterVisible = r.w >= 16 && r.h >= 8;
+	L.meterGap = std::max(2.0f, R(inner / 8.0f * gapK));
+	// Whole-pixel bars and gutters: shrink the meter to an exact multiple, centred.
+	const float bw = std::floor((inner - L.meterGap * 7) / 8.0f);
+	const float used = bw * 8 + L.meterGap * 7;
+	const float trim = std::floor((inner - used) * 0.5f);
+	L.meter.x += trim;
+	L.meter.w = used + L.meterPad * 2;
+	L.meterVisible = r.w >= 16 && r.h >= 8 && bw >= 1;
 	(void)u;
 }
 
@@ -389,13 +424,16 @@ void layoutFrequency(Layout &L, const Style &s, LayoutContent &c)
 		float textRight = inner.right();
 		if (!placeholder && !band) {
 			if (compact) {
-				const float mw = R(std::min(inner.w * 0.24f, 90.0f * u));
-				const float mh = R(inner.h * 0.74f);
-				meterIn(L, {inner.right() - mw, R(inner.y + (inner.h - mh) * 0.5f), mw, mh}, u, false);
-				textRight = L.meter.x - R(space5 * u);
+				// A lane at the right: eight bars on the card itself, past a hairline.
+				const float mw = R(std::min(inner.w * 0.22f, 104.0f * u));
+				const float mh = R(inner.h * 0.70f);
+				meterIn(L, {inner.right() - mw, R(inner.y + (inner.h - mh) * 0.5f), mw, mh}, u, false, 0.34f);
+				textRight = L.meter.x - R(space6 * u);
 			} else {
-				const float mw = R(C.w * 0.25f);
-				meterIn(L, {inner.right() - mw, inner.y, mw, inner.h}, u, true);
+				// The hero: a recessed instrument display, slightly narrower than before so the
+				// cover stays primary and the text column keeps its width.
+				const float mw = R(C.w * 0.23f);
+				meterIn(L, {inner.right() - mw, inner.y, mw, inner.h}, u, true, 0.36f);
 				textRight = L.meter.x - R(space6 * u);
 			}
 		}
@@ -430,17 +468,16 @@ void layoutFrequency(Layout &L, const Style &s, LayoutContent &c)
 		return;
 	}
 
-	// Square: cover and meter side by side on top, text below.
-	// Vertical: cover on top, text, then a meter row above the progress.
 	const bool vertical = s.layout == LayoutMode::Vertical;
 	const float progH = progressRowHeight(s, c, u);
 	const float gapP = progH > 0 ? R(space4 * u) : 0;
 	fitText(s, c, u, inner.h * 0.36f);
 	const float block = textBlockHeight(s, c, u);
-	const float gapArt = R(space4 * u);
 	float y = inner.y;
 	if (vertical) {
-		const float meterH = placeholder ? 0.0f : R(inner.h * 0.13f);
+		// Cover, text, then a low instrument strip that belongs to the transport row.
+		const float gapArt = R(space4 * u);
+		const float meterH = placeholder ? 0.0f : R(std::max(28.0f * u, inner.h * 0.085f));
 		const float gapM = meterH > 0 ? R(space4 * u) : 0;
 		if (art) {
 			const float side = std::max(8.0f, std::min(inner.w, inner.h - block - gapP - progH - meterH - gapM - gapArt));
@@ -451,16 +488,40 @@ void layoutFrequency(Layout &L, const Style &s, LayoutContent &c)
 			y = L.art.bottom() + gapArt;
 		}
 		const float bottom = stackText(L, s, c, inner.x, y, inner.w, TextAlign::Left, false);
+		// Progress sits under the strip; the strip under the text, spare height above the text group.
+		const float rowTop = inner.bottom() - progH;
 		if (meterH > 0) {
-			const float my = std::max(bottom + gapM, inner.bottom() - progH - gapP - meterH);
-			meterIn(L, {inner.x, R(my), inner.w, meterH}, u, true);
+			const float my = std::max(bottom + gapM, rowTop - gapP - meterH);
+			meterIn(L, {inner.x, R(my), inner.w, meterH}, u, false, 0.6f);
 		}
 		progressRow(L, s, c, inner.x, inner.bottom(), inner.w, false);
 		L.textColumn = {inner.x, y, inner.w, inner.bottom() - y};
 		return;
 	}
+	if (s.variant == 2 && !placeholder) {
+		// Study: a wide, low strip under the cover, text beside the cover.
+		const float stripH = R(inner.h * 0.14f);
+		const float top = inner.h - stripH - gapP - progH - R(space3 * u);
+		const float side = std::min(top, inner.w * 0.5f);
+		if (art) {
+			L.artVisible = true;
+			L.artPlacement = ArtPlacement::Inset;
+			L.art = {inner.x, inner.y, R(side), R(side)};
+			L.artRadius = std::min(R(s.artworkRadius * u), side * 0.5f);
+		}
+		const float tx = art ? L.art.right() + R(space4 * u) : inner.x;
+		const float tb = textBlockHeight(s, c, u);
+		stackText(L, s, c, tx, inner.y + R(side) - tb, inner.right() - tx, TextAlign::Left, false);
+		meterIn(L, {inner.x, inner.y + R(side) + R(space3 * u), inner.w, stripH}, u, false, 0.5f);
+		progressRow(L, s, c, inner.x, inner.bottom(), inner.w, false);
+		L.textColumn = {tx, inner.y, inner.right() - tx, inner.h};
+		return;
+	}
+	// Square: the cover leads at the top left; the meter is a lane beside it, drawn on
+	// the card's material rather than in a box, so the cover keeps the visual weight.
+	const float gapArt = R(space4 * u);
 	const float top = std::max(8.0f, inner.h - block - gapP - progH - gapArt);
-	const float side = std::min(top, inner.w * 0.56f);
+	const float side = std::min(top, inner.w * 0.62f);
 	if (art) {
 		L.artVisible = true;
 		L.artPlacement = ArtPlacement::Inset;
@@ -468,14 +529,14 @@ void layoutFrequency(Layout &L, const Style &s, LayoutContent &c)
 		L.artRadius = std::min(R(s.artworkRadius * u), side * 0.5f);
 	}
 	if (!placeholder) {
-		const float mx = art ? L.art.right() + R(space3 * u) : inner.x;
-		meterIn(L, {mx, inner.y, inner.right() - mx, R(side)}, u, true);
+		const float mx = art ? L.art.right() + R(space5 * u) : inner.x;
+		const float mh = R(side * 0.62f);
+		meterIn(L, {mx, inner.y + R(side) - mh, inner.right() - mx, mh}, u, false, 0.4f);
 	}
 	y = inner.y + R(side) + gapArt;
-	const float bottom = stackText(L, s, c, inner.x, y, inner.w, TextAlign::Left, false);
+	stackText(L, s, c, inner.x, y, inner.w, TextAlign::Left, false);
 	progressRow(L, s, c, inner.x, inner.bottom(), inner.w, false);
 	L.textColumn = {inner.x, y, inner.w, inner.bottom() - y};
-	(void)bottom;
 }
 
 // ---------------------------------------------------------------------------
@@ -504,12 +565,14 @@ void layoutChromatic(Layout &L, const Style &s, LayoutContent &c)
 			L.sleeveCount = 2;
 			return;
 		}
+		// Sleeves fan from a shared pivot near the bottom of the stack, like records
+		// pulled a little way out of a crate: small angles, offsets that follow them.
 		if (symmetric) {
-			L.sleeves[0] = {cover.translated(-sd * 0.07f * spread, sd * 0.025f).scaledAboutCenter(0.94f), -8.5f * deg * spread, L.artRadius};
-			L.sleeves[1] = {cover.translated(sd * 0.07f * spread, sd * 0.01f).scaledAboutCenter(0.94f), 7.0f * deg * spread, L.artRadius};
+			L.sleeves[0] = {cover.translated(-sd * 0.075f * spread, sd * 0.02f).scaledAboutCenter(0.95f), -6.5f * deg * spread, L.artRadius};
+			L.sleeves[1] = {cover.translated(sd * 0.075f * spread, sd * 0.005f).scaledAboutCenter(0.95f), 5.0f * deg * spread, L.artRadius};
 		} else {
-			L.sleeves[0] = {cover.translated(-sd * 0.045f, sd * 0.03f).scaledAboutCenter(0.97f), -8.0f * deg * spread, L.artRadius};
-			L.sleeves[1] = {cover.translated(sd * 0.085f, -sd * 0.012f).scaledAboutCenter(0.95f), 6.0f * deg * spread, L.artRadius};
+			L.sleeves[0] = {cover.translated(-sd * 0.04f, sd * 0.025f).scaledAboutCenter(0.97f), -6.0f * deg * spread, L.artRadius};
+			L.sleeves[1] = {cover.translated(sd * 0.09f, -sd * 0.01f).scaledAboutCenter(0.95f), 4.5f * deg * spread, L.artRadius};
 		}
 		L.sleeveCount = compact ? 1 : 2;
 		if (compact)
@@ -566,11 +629,12 @@ void layoutChromatic(Layout &L, const Style &s, LayoutContent &c)
 	float y = inner.y;
 	if (art) {
 		const float room = inner.h - block - gapP - progH - gapArt;
-		const float side = std::max(8.0f, std::floor(std::min(inner.w * (vertical ? 0.78f : 0.62f), room - R(space2 * u))));
+		// The cover is the hero: as large as the sleeves' spread allows across the card.
+		const float side = std::max(8.0f, std::floor(std::min(inner.w * (vertical ? 0.84f : 0.66f), room - R(space2 * u))));
 		L.artVisible = true;
 		L.artPlacement = ArtPlacement::Inset;
-		// Spare height goes mostly below the group, so cover, text and line stay together.
-		L.art = {R(C.cx() - side * 0.5f), R(inner.y + std::max(0.0f, (room - side) * 0.42f) + R(space1 * u)), side, side};
+		// Spare height is split around the group so it sits as one composed unit.
+		L.art = {R(C.cx() - side * 0.5f), R(inner.y + std::max(0.0f, (room - side) * 0.5f) + R(space1 * u)), side, side};
 		L.artRadius = std::min(R(s.artworkRadius * u), side * 0.5f);
 		sleeves(L.art, true, vertical ? 0.9f : 1.0f);
 		y = R(L.art.bottom() + gapArt);

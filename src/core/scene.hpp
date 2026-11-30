@@ -59,6 +59,7 @@ struct DrawOp {
 	// `color.a` (used for the paused dim).
 	float clipRadius = 0;
 	int featherEdge = 0;     // 0 none, 1 right, 2 bottom
+	float focusY = 0.5f;     // Video: vertical anchor of the cover crop
 	float feather = 0;
 };
 

@@ -329,7 +329,9 @@ static Style halo()
 	s.surfaceColor = Color::hex("#121016");
 	s.artworkRadius = 999;
 	s.artworkShadow = 0.5f;
-	s.titleFont = {"Inter Display", 300, false, typeDisplay - 2, -0.012f, false, false};
+	// An old-style serif gives the title a quiet, celestial voice the thin sans lacked,
+	// stays legible at stream sizes, and sets more of a long title before it scrolls.
+	s.titleFont = {"EB Garamond", 400, false, typeDisplay + 1, 0.0f, false, false};
 	s.artistFont = {"Inter", 500, false, typeCaption + 0.5f, 0.14f, false, true};
 	s.albumFont = {"Inter", 400, false, typeSmall, 0.0f, false, false};
 	s.timeFont = {"Inter", 500, false, typeCaption, 0.06f, true, false};
@@ -418,6 +420,11 @@ Style makePreset(const std::string &id, LayoutMode layout)
 		s = glass();
 	s.layout = layout;
 	defaultSize(s.composition, layout, s.width, s.height);
+
+	// Halo's serif title is set a size smaller in the stacked layouts, whose text column
+	// is narrower than the capsule's, so normal titles fit without scrolling.
+	if (s.composition == Composition::Halo && (layout == LayoutMode::Square || layout == LayoutMode::Vertical))
+		s.titleFont.sizePx = typeDisplay - 2;
 
 	// Small layouts drop secondary information instead of shrinking it into illegibility.
 	if (layout == LayoutMode::CompactHorizontal) {

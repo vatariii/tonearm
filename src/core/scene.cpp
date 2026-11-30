@@ -428,6 +428,7 @@ void Scene::emitVideo(std::vector<DrawOp> &out, const LayerSet &set, float opaci
 	op.clipRect = transform(m.clip);
 	op.clipRadius = m.clipRadius * gScale_;
 	op.featherEdge = m.featherEdge;
+	op.focusY = m.focusY;
 	op.feather = m.feather * scale * gScale_;
 	for (int i = 0; i < 2; ++i)
 		if (m.cuts[i].enabled)
@@ -492,32 +493,91 @@ void Scene::emitText(std::vector<DrawOp> &out, const LayerImage &li, double t, c
 		emitImage(out, li, opacity, shift);
 		return;
 	}
+	// A title wider than its line reads through once, start to end, then resets:
+	//   rest at the start (marqueePause), move at marqueeSpeed logical px/s until the
+	//   last letter (with its italic overhang) meets the line's end, rest there
+	//   (marqueeEndHold), fade out, fade back in at the start.
+	// Only one copy is ever on screen, so the tail of one pass never sits beside the
+	// head of the next as if it were a second title. Edges fade only on the side where
+	// text actually runs past the line; a fully visible start or end stays crisp.
 	const float u = deck.layers->layout.unit;
 	const float speed = std::max(4.0f, style_.marqueeSpeed) * u;
-	const float gap = std::max(40.0f * u, li.box.w * 0.22f);
-	const float distance = li.naturalWidth + gap;
-	const double pause = std::max(0.0f, style_.marqueePause);
-	const double period = pause + distance / speed;
 	const double start = deck.shownAt + duration(durTrack);
-	const double local = t > start ? std::fmod(t - start, period) : 0.0;
-	const float offset = local < pause ? 0.0f : static_cast<float>((local - pause) * speed);
-	const float fadeW = 14.0f * u;
+	const float fadeW = std::max(6.0f, std::min(14.0f * u, li.emPx * 0.6f));
+	const float travel = std::max(0.0f, li.naturalWidth + li.overhang - li.box.w);
+	float offset = 0.0f, alpha = 1.0f;
 
-	for (int copy = 0; copy < 2; ++copy) {
-		if (copy == 1 && offset <= 0)
-			break;
-		DrawOp op;
-		op.image = li.image;
-		op.imageId = li.id;
-		const float dx = -offset + (copy == 1 ? distance : 0.0f);
-		op.dst = transform(li.dst.translated(dx + shift.x, shift.y));
-		op.opacity = std::clamp(opacity * gOpacity_, 0.0f, 1.0f);
-		op.clip = true;
-		op.clipRect = transform(Rect{li.box.x + shift.x, li.dst.y + shift.y, li.box.w, li.dst.h});
-		op.fadeLeft = std::min(1.0f, offset / fadeW) * fadeW * gScale_;
-		op.fadeRight = fadeW * gScale_;
-		out.push_back(std::move(op));
+	if (style_.marqueeLoop) {
+		// Comparison mode: a continuous loop with a gap of about 1.5 em between copies.
+		const float gap = std::max(24.0f * u, li.emPx * 1.5f);
+		const float distance = li.naturalWidth + li.overhang + gap;
+		const double pause = std::max(0.0f, style_.marqueePause);
+		const double period = pause + distance / speed;
+		const double local = t > start ? std::fmod(t - start, period) : 0.0;
+		offset = local < pause ? 0.0f : static_cast<float>((local - pause) * speed);
+		for (int copy = 0; copy < 2; ++copy) {
+			if (copy == 1 && offset <= 0)
+				break;
+			DrawOp op;
+			op.image = li.image;
+			op.imageId = li.id;
+			const float dx = -offset + (copy == 1 ? distance : 0.0f);
+			op.dst = transform(li.dst.translated(dx + shift.x, shift.y));
+			op.opacity = std::clamp(opacity * gOpacity_, 0.0f, 1.0f);
+			op.clip = true;
+			op.clipRect = transform(Rect{li.box.x + shift.x, li.dst.y + shift.y, li.box.w, li.dst.h});
+			op.fadeLeft = std::min(1.0f, offset / fadeW) * fadeW * gScale_;
+			op.fadeRight = fadeW * gScale_;
+			out.push_back(std::move(op));
+		}
+		return;
 	}
+
+	const double hold0 = std::max(0.3f, style_.marqueePause), hold1 = std::max(0.3f, style_.marqueeEndHold);
+	const double move = travel / speed;
+	constexpr double fadeOut = 0.28, fadeIn = 0.36;
+	const double period = hold0 + move + hold1 + fadeOut;
+	if (t > start) {
+		const double since = t - start;
+		const double local = std::fmod(since, period);
+		if (local < hold0) {
+			offset = 0.0f;
+			if (since >= period) // returning from a reset: ease back in at the start
+				alpha = easing::standard(static_cast<float>(std::clamp(local / fadeIn, 0.0, 1.0)));
+		} else if (local < hold0 + move) {
+			// Ease into and out of the movement over its first and last ~0.4 s so the
+			// title neither lurches off nor stops dead; the rest is constant speed.
+			const double x = local - hold0;
+			const double ramp = std::min(0.4, move * 0.25);
+			const double total = speed * (move - ramp); // length of the eased path
+			double d;
+			if (x < ramp)
+				d = speed * x * x / (2.0 * ramp);
+			else if (x > move - ramp)
+				d = total - speed * (move - x) * (move - x) / (2.0 * ramp);
+			else
+				d = speed * ramp * 0.5 + speed * (x - ramp);
+			// Rescale so the eased path still lands exactly on `travel`.
+			offset = static_cast<float>(std::clamp(total > 0 ? d * travel / total : 0.0, 0.0, static_cast<double>(travel)));
+		} else if (local < hold0 + move + hold1) {
+			offset = travel;
+		} else {
+			offset = travel;
+			alpha = 1.0f - easing::standard(static_cast<float>(std::clamp((local - hold0 - move - hold1) / fadeOut, 0.0, 1.0)));
+		}
+	}
+	DrawOp op;
+	op.image = li.image;
+	op.imageId = li.id;
+	op.dst = transform(li.dst.translated(-offset + shift.x, shift.y));
+	op.opacity = std::clamp(opacity * alpha * gOpacity_, 0.0f, 1.0f);
+	op.clip = true;
+	// The clip keeps the line's own box; vertically it spans the baked image so
+	// accents and descenders are never cut.
+	op.clipRect = transform(Rect{li.box.x + shift.x, li.dst.y + shift.y, li.box.w, li.dst.h});
+	op.fadeLeft = std::min(fadeW, offset) * gScale_;
+	op.fadeRight = std::min(fadeW, travel - offset) * gScale_;
+	out.push_back(std::move(op));
 }
 
 void Scene::buildFrame(double t, std::vector<DrawOp> &out)

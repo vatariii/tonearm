@@ -66,7 +66,7 @@ The source includes room for the drop shadow, so the visible card is slightly sm
 | **Animation speed** | 25% to 300%. Higher is faster. |
 | **Movement** | How far things travel during transitions. 0% leaves only fades. |
 | **Reduce motion** | Replaces slides, scaling and scrolling with short crossfades, and shortens long titles with an ellipsis. Progress jumps straight to the new position after a seek. |
-| **Scroll long titles** | When a title, artist or album doesn't fit, it scrolls slowly with soft edges, pausing at the start of each loop. When off, it is shortened with an ellipsis. |
+| **Scroll long titles** | When a title, artist or album doesn't fit, it holds for a moment so it can be read, glides to its last character, holds again, then fades back to the start. Only the edge that has more text beyond it is faded, and text that fits never moves. When off, or with **Reduce motion**, it is shortened with an ellipsis. |
 | **Scroll speed** | In pixels per second at 1× size. |
 
 ## Playback states

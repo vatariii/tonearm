@@ -179,7 +179,7 @@ static void drawVideoOp(Image &target, const DrawOp &op, const Image &frame)
 {
 	if (frame.empty() || op.opacity <= 0 || op.dst.empty())
 		return;
-	const CropRect crop = coverCrop(frame.width(), frame.height(), op.dst.w, op.dst.h);
+	const CropRect crop = coverCrop(frame.width(), frame.height(), op.dst.w, op.dst.h, op.focusY);
 	const int x0 = std::max(0, static_cast<int>(std::floor(op.dst.x)));
 	const int y0 = std::max(0, static_cast<int>(std::floor(op.dst.y)));
 	const int x1 = std::min(target.width(), static_cast<int>(std::ceil(op.dst.right())));

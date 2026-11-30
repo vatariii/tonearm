@@ -47,7 +47,7 @@ using ImagePtr = std::shared_ptr<const Image>;
 Image resize(const Image &src, int w, int h);
 
 // Crops the centered region matching the target aspect ratio, then resizes ("cover" fit).
-Image coverFit(const Image &src, int w, int h);
+Image coverFit(const Image &src, int w, int h, float focusY = 0.5f);
 
 // Approximate gaussian blur using three box passes. Radius in pixels.
 void blur(Image &img, float radius);

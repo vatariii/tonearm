@@ -114,13 +114,13 @@ Color legible(Color fg, const Color &tone, float ratio)
 	return solid;
 }
 
-Image artworkImage(const DisplayContent &c, const Palette &pal, int w, int h)
+Image artworkImage(const DisplayContent &c, const Palette &pal, int w, int h, float focusY = 0.5f)
 {
 	if (c.artwork && !c.artwork->empty())
-		return coverFit(*c.artwork, w, h);
+		return coverFit(*c.artwork, w, h, focusY);
 	const int side = std::max(w, h);
 	Image fb = fallbackArtwork(side, seedFor(c), pal);
-	return coverFit(fb, w, h);
+	return coverFit(fb, w, h, focusY);
 }
 
 // Blurred, color-graded artwork filling `w` x `h`; the backbone of the Glass surface.
@@ -277,10 +277,16 @@ static LayerImage textLayer(TextEngine &te, const std::string &str, const TextBo
 	LayerImage L;
 	if (!box.visible || str.empty() || box.rect.w <= 0)
 		return L;
+	// Italic glyphs lean past their advance width; the baked margin keeps that ink
+	// (a heavy italic's last letter was clipped by a 2 px margin).
+	const float overhang = box.font.italic ? std::ceil(box.font.sizePx * 0.14f) : 0.0f;
+	pad = std::max(pad, static_cast<int>(overhang) + 1);
 	TextRun run = te.render(str, box.font, color, box.rect.w, !marquee, pad);
 	if (run.image.empty())
 		return L;
 	L.naturalWidth = run.metrics.width;
+	L.emPx = box.font.sizePx;
+	L.overhang = overhang;
 	L.overflow = marquee && run.metrics.width > box.rect.w + 0.5f;
 	L.box = box.rect;
 	float x = box.rect.x;
@@ -470,7 +476,7 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 			dropShadow(layer, inLayer, L.artRadius, shadowBlur, 5.0f * u, Color{0, 0, 0, 0.5f * s.artworkShadow});
 			dropShadow(layer, inLayer, L.artRadius, 2.0f * u, 1.0f * u, Color{0, 0, 0, 0.25f * s.artworkShadow});
 		}
-		Image art = artworkImage(c, set->palette, static_cast<int>(inLayer.w), static_cast<int>(inLayer.h));
+		Image art = artworkImage(c, set->palette, static_cast<int>(inLayer.w), static_cast<int>(inLayer.h), L.artFocusY);
 		if (fill && L.scrimVisible && !art.empty()) {
 			const Rect sc = localRect(L.scrim, a);
 			fillRoundRect(art, {0, 0, inLayer.w, inLayer.h}, 0,
@@ -560,6 +566,7 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 		}
 		m.cuts[0] = L.artCuts[0];
 		m.cuts[1] = L.artCuts[1];
+		m.focusY = L.artFocusY;
 	}
 	if (collection)
 		collectionLayers(s, c, *set, u);

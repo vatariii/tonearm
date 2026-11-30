@@ -46,6 +46,7 @@ struct Layout {
 
 	Rect art;
 	ArtPlacement artPlacement = ArtPlacement::Inset;
+	float artFocusY = 0.5f; // where a cover cropped to a wide window is anchored (0 top, 1 bottom)
 	float artRadius = 0;
 	bool artVisible = false;
 

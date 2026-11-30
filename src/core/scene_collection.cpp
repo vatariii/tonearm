@@ -304,30 +304,35 @@ void Scene::buildCollectionFrame(double t, std::vector<DrawOp> &out)
 			op.softness = soft;
 			out.push_back(op);
 		};
+		// A layered orbit: a hairline track, the elapsed arc at full weight, and a bead.
 		Color track = C.trackColor;
-		track.a *= po;
-		arc(0.0f, kTau, track, w, 0.0f);
-		// Start mark: a short tick across the ring, so an empty ring still reads as a dial.
+		track.a *= po * 1.15f;
+		const float hair = std::max(1.0f * gScale_, w * 0.42f);
+		arc(0.0f, kTau, track, hair, 0.0f);
+		// Start mark: a short tick across the orbit at 12 o'clock, so an empty ring reads as a dial.
 		{
 			Color m = C.trackColor;
-			m.a = std::min(1.0f, m.a * 2.4f) * po;
-			const float tw = std::max(1.0f, 1.25f * u), th = L.ringWidth * 2.8f;
+			m.a = std::min(1.0f, m.a * 2.2f) * po;
+			const float tw = std::max(1.0f, 1.25f * u), th = L.ringWidth * 2.4f;
 			rrect({L.ringCenter.x - tw * 0.5f, L.ringCenter.y - L.ringRadius - th * 0.5f, tw, th}, tw * 0.5f, m);
 		}
 		if (frac > 0.0f) {
 			const float sweep = kTau * frac;
 			if (style_.progressGlow > 0) {
 				Color g = accent;
-				g.a *= 0.5f * style_.progressGlow * po * (1.0f - 0.6f * dim_);
-				arc(0.0f, sweep, g, w, 5.0f * u * gScale_);
+				g.a *= 0.45f * style_.progressGlow * po * (1.0f - 0.6f * dim_);
+				arc(0.0f, sweep, g, w, 4.0f * u * gScale_);
 			}
 			Color f = accent;
 			f.a *= po;
 			arc(0.0f, sweep, f, w, 0.0f);
-			// Head: a bead marking "now".
-			const float hr = std::max(L.ringWidth * 1.25f, 2.5f * u);
+			// Head: a bead marking "now", with a small soft light around it.
+			const float hr = std::max(L.ringWidth * 1.15f, 2.5f * u);
 			const Vec2 hp{L.ringCenter.x + L.ringRadius * std::sin(sweep), L.ringCenter.y - L.ringRadius * std::cos(sweep)};
-			Color hc = accent.mix(Color{1, 1, 1, accent.a}, 0.45f);
+			Color halo = accent;
+			halo.a *= 0.45f * po * (1.0f - 0.6f * dim_);
+			rrect({hp.x - hr * 2.0f, hp.y - hr * 2.0f, hr * 4.0f, hr * 4.0f}, hr * 2.0f, halo, hr * 1.6f);
+			Color hc = accent.mix(Color{1, 1, 1, accent.a}, 0.55f);
 			hc.a *= po;
 			rrect({hp.x - hr, hp.y - hr, hr * 2, hr * 2}, hr, hc);
 		}
@@ -369,22 +374,33 @@ void Scene::buildCollectionFrame(double t, std::vector<DrawOp> &out)
 		const LayerSet &from = P ? *P : C;
 		const Color low = mixColor(from.meterLow, C.meterLow, mx), high = mixColor(from.meterHigh, C.meterHigh, mx),
 			    peakC = mixColor(from.meterPeak, C.meterPeak, mx);
+		const bool led = style_.variant == 3; // design study: segmented LED levels
 		for (int i = 0; i < L.meterBands && i < kSpectrumBands; ++i) {
 			const Rect b = meterBandRect(L, i);
 			const float lv = meter_.level(i);
 			const float radius = std::min(1.5f * u, b.w * 0.5f);
 			const float hb = lv * b.h;
-			if (hb >= 0.75f) {
+			if (led && hb >= 0.75f) {
+				const float seg = std::max(2.0f, std::round(3.0f * u)), sg = std::max(1.0f, std::round(1.0f * u));
+				const int lit = static_cast<int>(std::ceil(hb / (seg + sg)));
+				for (int k = 0; k < lit; ++k) {
+					const float y1 = b.bottom() - k * (seg + sg);
+					const float t = std::clamp((k * (seg + sg)) / std::max(1.0f, b.h), 0.0f, 1.0f);
+					Color col = mixColor(low, high, t);
+					col.a *= mo;
+					rrect({b.x, y1 - seg, b.w, seg}, std::min(0.75f * u, seg * 0.5f), col);
+				}
+			} else if (hb >= 0.75f) {
 				const Rect bar{b.x, b.bottom() - hb, b.w, hb};
 				if (style_.glowStrength > 0) {
 					Color g = high;
-					g.a = 0.22f * lv * std::clamp(style_.glowStrength, 0.0f, 1.0f) * mo;
-					rrect(bar, radius, g, 5.0f * u);
+					g.a = 0.18f * lv * std::clamp(style_.glowStrength, 0.0f, 1.0f) * mo;
+					rrect(bar, radius, g, 4.0f * u);
 				}
 				DrawOp &op = rrect(bar, std::min(radius, hb * 0.5f), low);
 				op.color.a *= mo;
 				op.gradient = true;
-				op.color2 = mixColor(low, high, lv);
+				op.color2 = mixColor(low, high, std::min(1.0f, 0.35f + lv));
 				op.color2.a *= mo;
 			}
 			const float pa = meter_.peakAlpha(i);

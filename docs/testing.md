@@ -8,8 +8,9 @@ Apex, Halo, Frequency and Chromatic, on the branch for the next release.
 
 | Area | Status | How |
 |---|---|---|
-| Unit tests (Linux) | Verified | 133 tests, 20 of them new (`tests/test_spectrum.cpp`, `tests/test_collection.cpp`); also run under AddressSanitizer and ThreadSanitizer |
-| Existing five presets unchanged | Verified | 40 deterministic stills (every layout, two tracks) are byte-identical to 0.3.1 |
+| Unit tests (Linux) | Verified | 139 tests, 26 of them new (`tests/test_spectrum.cpp`, `tests/test_collection.cpp`, `tests/test_marquee.cpp`); the earlier 133 were also run under AddressSanitizer and ThreadSanitizer |
+| Existing five presets | Verified, one intended change | 40 deterministic stills (every layout, two tracks) compared with 0.3.1. Editorial is byte-identical. In the other presets the only differences are the soft fade at the right edge of a title that overflows, which now scales with the font size as part of the shared scrolling fix below |
+| Scrolling long titles (all presets) | Verified in tests and recorded frames | `tests/test_marquee.cpp`: one copy of the line on screen, the cycle ends on the last character and resets, speed is in logical pixels, a title that fits never moves, italic ink is not clipped. Recorded with the long Christmas title, Japanese, accented and Arabic titles |
 | Frequency audio tap against real libobs | Verified on Linux, headless | `tonearm-audio-tap-smoke` plays a generated tone through a test source: attach, sharing, band placement, mute, quiet, removal, 200 subscribe/unsubscribe cycles. A 60-minute soak with constant subscribe/unsubscribe, mute, pause and source deletion kept memory flat and shut down cleanly |
 | All 16 new combinations, backgrounds, difficult palettes, no artwork, unknown duration, Reduce motion | Inspected in CPU reference renders | `tonearm-render` with `--fixture`, `--unknown-duration`, `--audio synth` |
 | Unit tests on Windows (DirectWrite) | Pending CI | |

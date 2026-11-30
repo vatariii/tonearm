@@ -296,7 +296,7 @@ std::vector<std::string> artistKeys(const std::string &artist)
 	return out;
 }
 
-CropRect coverCrop(int frameW, int frameH, float dstW, float dstH)
+CropRect coverCrop(int frameW, int frameH, float dstW, float dstH, float focusY)
 {
 	CropRect c{0, 0, static_cast<float>(frameW), static_cast<float>(frameH)};
 	if (frameW <= 0 || frameH <= 0 || dstW <= 0 || dstH <= 0)
@@ -308,7 +308,7 @@ CropRect coverCrop(int frameW, int frameH, float dstW, float dstH)
 		c.x = (frameW - c.w) * 0.5f;
 	} else {
 		c.h = frameW / dstAspect;
-		c.y = (frameH - c.h) * 0.5f;
+		c.y = (frameH - c.h) * std::clamp(focusY, 0.0f, 1.0f);
 	}
 	return c;
 }
