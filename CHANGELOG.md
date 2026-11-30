@@ -4,6 +4,19 @@ All notable changes to Tonearm are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Four new presets, each with its own Compact, Expanded, Square and Vertical layouts:
+  - **Apex**: a chamfered card with a diagonal cut through the cover (still and animated artwork are masked the same way), a luminous seam, a heavy italic title, a segmented progress strip and a directional wipe between songs.
+  - **Halo**: a circular cover inside a fine elapsed ring with a marked start, and a soft glow.
+  - **Frequency**: eight bars driven by the real audio of an OBS source you pick (default None). Sensitivity, smoothing and peak markers can be adjusted. See [docs/frequency-audio.md](docs/frequency-audio.md) for what it measures and its privacy guarantees.
+  - **Chromatic**: a color field built from the cover's palette, stacked palette sleeves that fan out behind the cover, bold type and a thin progress line with a playhead.
+- Under Reduce motion, Apex's wipe becomes a crossfade, Chromatic's sleeves stay still and Frequency's bars are calmer without peak markers.
+
+### Changed
+
+- Existing presets and saved scenes are unchanged; the new preset IDs are appended, and an unknown preset ID falls back to Glass.
+
 ## [0.3.1] - 2026-11-26
 
 Stability and security fixes from an external code audit of 0.3.0. No new features, and every preset looks as it did. Per-finding details are in [docs/audit/v0.3.1.md](docs/audit/v0.3.1.md).

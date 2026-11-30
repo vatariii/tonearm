@@ -389,8 +389,8 @@ void layoutFrequency(Layout &L, const Style &s, LayoutContent &c)
 		float textRight = inner.right();
 		if (!placeholder && !band) {
 			if (compact) {
-				const float mw = R(std::min(inner.w * 0.2f, 70.0f * u));
-				const float mh = R(inner.h * 0.62f);
+				const float mw = R(std::min(inner.w * 0.24f, 90.0f * u));
+				const float mh = R(inner.h * 0.74f);
 				meterIn(L, {inner.right() - mw, R(inner.y + (inner.h - mh) * 0.5f), mw, mh}, u, false);
 				textRight = L.meter.x - R(space5 * u);
 			} else {

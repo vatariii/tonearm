@@ -55,6 +55,10 @@ Each preset is its own idea of what a now-playing card should be, with its own t
 - **Neon** is dark glass with a glowing edge and progress line.
 - **Editorial** sets the title in a serif over full-bleed artwork.
 - **Turntable** puts the sleeve on the deck and the record on the platter. [More below.](#turntable)
+- **Apex** cuts the cover on a diagonal behind a luminous seam, with a heavy italic title and a segmented progress strip.
+- **Halo** sets a round cover inside a fine progress ring.
+- **Frequency** adds eight bars that follow the real audio of an OBS source you choose. [How it listens.](docs/frequency-audio.md)
+- **Chromatic** fans palette-colored sleeves behind the cover over a field of the album's colors.
 
 <details>
 <summary>All twenty preset and layout combinations</summary>

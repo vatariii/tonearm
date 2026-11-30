@@ -6,7 +6,7 @@ Every setting applies immediately and shows in the preview at the top of the pro
 
 | Setting | What it does |
 |---|---|
-| **Preset** | Glass, Minimal, Neon, Editorial or Turntable. Changing the preset resets the visual settings below to that preset's values but keeps your width and height. |
+| **Preset** | Glass, Minimal, Neon, Editorial, Turntable, Apex, Halo, Frequency or Chromatic. Changing the preset resets the visual settings below to that preset's values but keeps your width and height. |
 | **Layout** | Compact, Expanded, Square or Vertical. Changing the layout also resets the size to the layout's recommended size. |
 | **Width / Height** | The source's size in pixels. Type, spacing and radii scale with it, so a 1200 × 392 expanded card looks like a sharper 600 × 196 one. Horizontal layouts may grow wider without the text growing. |
 | **Reset size for this layout** | Restores the recommended size for the current preset and layout. |
@@ -25,6 +25,10 @@ Every setting applies immediately and shows in the preview at the top of the pro
 | Neon | 460 × 100 | 600 × 196 | 360 × 360 | 300 × 460 |
 | Editorial | 480 × 108 | 600 × 212 | 360 × 360 | 300 × 500 |
 | Turntable | 540 × 132 | 650 × 220 | 400 × 400 | 340 × 540 |
+| Apex | 500 × 104 | 640 × 184 | 380 × 380 | 320 × 480 |
+| Halo | 500 × 100 | 640 × 180 | 380 × 380 | 320 × 500 |
+| Frequency | 520 × 100 | 680 × 188 | 380 × 380 | 320 × 500 |
+| Chromatic | 520 × 116 | 640 × 200 | 380 × 380 | 320 × 500 |
 
 The source includes room for the drop shadow, so the visible card is slightly smaller than these numbers.
 
@@ -85,6 +89,19 @@ Off by default. The full description is in [Animated artwork](animated-artwork.m
 | **Animated artwork folder** | `motion_folder` | Folder of `Artist - Album.mp4` files (` [tall]` for portrait). |
 
 These settings belong to the source, not to the look, so preset files don't include them. Reduce motion always shows the still cover.
+
+## Frequency
+
+Shown only for the Frequency preset. Frequency is the only preset that reacts to audio; every other preset ignores it.
+
+| Setting | What it does |
+|---|---|
+| **Audio source** | The OBS source whose audio moves the bars. The default is **None**, and the bars stay at rest until you pick one. The list shows every source that has audio. If the chosen source is deleted, the list shows **Missing source** with its old name until you pick another; a renamed source keeps working. |
+| **Sensitivity** | How tall the bars get for the same loudness, from 25% to 400%. |
+| **Smoothing** | How quickly the bars rise and fall. Higher is calmer. |
+| **Peak markers** | Small caps that hold each band's recent peak, then fall. |
+
+Below the source, a status line says whether Tonearm is listening, ready (the source exists but nothing is playing), or can't find the source. More detail, including exactly what the bars measure, is in [Frequency audio](frequency-audio.md).
 
 ## Music sources
 

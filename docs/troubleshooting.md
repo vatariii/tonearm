@@ -42,7 +42,22 @@ That is Tonearm's generated cover, shown when the player supplies no artwork. It
 
 ## Is there an audio visualizer?
 
-No. Windows media controls carry metadata (title, artist, artwork, position) but no audio. Any visualizer driven by that data would be animation that looks like audio but isn't. A real one would need to read an OBS audio source and is not part of this release.
+Yes, in the **Frequency** preset. Windows media controls carry no audio, so the bars read an OBS audio source that you choose under **Frequency > Audio source**. See [Frequency audio](frequency-audio.md).
+
+## The Frequency bars don't move
+
+- Check that **Audio source** isn't **None** and the status line under it says **Listening**.
+- **Ready** means the source exists but no audio is arriving. Play something, and check that the source isn't muted in the OBS mixer.
+- **This source no longer exists** means the source was deleted. Pick another one; renaming a source does not break the link.
+- The bars move only while the overlay is visible in OBS. In a hidden scene they rest, and Tonearm stops listening after two seconds.
+
+## The Frequency bars move for my voice or game sound
+
+The bars follow everything the chosen source carries. Desktop Audio and mixed sources include alerts, games and voice. Capture your player with its own **Application Audio Capture** source and choose that one.
+
+## The Frequency bars don't get smaller when I lower the fader
+
+That's expected: Tonearm reads the source's audio before its volume fader, so your mix doesn't change the bars. Use **Sensitivity** to make them smaller.
 
 ## The sample tracks showed up on stream
 
