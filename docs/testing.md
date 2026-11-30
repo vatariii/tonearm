@@ -2,6 +2,20 @@
 
 This page says plainly what has been checked, how, and what still needs a Windows machine. It is updated with each release.
 
+## Status for the four new presets (unreleased)
+
+Apex, Halo, Frequency and Chromatic, on the branch for the next release.
+
+| Area | Status | How |
+|---|---|---|
+| Unit tests (Linux) | Verified | 133 tests, 20 of them new (`tests/test_spectrum.cpp`, `tests/test_collection.cpp`); also run under AddressSanitizer and ThreadSanitizer |
+| Existing five presets unchanged | Verified | 40 deterministic stills (every layout, two tracks) are byte-identical to 0.3.1 |
+| Frequency audio tap against real libobs | Verified on Linux, headless | `tonearm-audio-tap-smoke` plays a generated tone through a test source: attach, sharing, band placement, mute, quiet, removal, 200 subscribe/unsubscribe cycles. A 60-minute soak with constant subscribe/unsubscribe, mute, pause and source deletion kept memory flat and shut down cleanly |
+| All 16 new combinations, backgrounds, difficult palettes, no artwork, unknown duration, Reduce motion | Inspected in CPU reference renders | `tonearm-render` with `--fixture`, `--unknown-duration`, `--audio synth` |
+| Unit tests on Windows (DirectWrite) | Pending CI | |
+| **Plugin loaded in OBS on Windows** | **Not yet checked** | The GPU shader for the new shapes, the Frequency properties and real music from an Application Audio Capture source still need a portable-OBS run |
+| Performance | Partly measured | Audio callback about 1.6 µs per 1024-frame block and analysis about 20 µs at 50 Hz on Linux; no OBS measurements yet |
+
 ## Status for 0.3.1
 
 0.3.1 is a stability and security release based on an external code audit; what changed for each finding is in [the audit disposition](audit/v0.3.1.md).
