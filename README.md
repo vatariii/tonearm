@@ -26,19 +26,21 @@
 </p>
 
 <p align="center">
-  <a href="#install">Install</a> &nbsp;·&nbsp;
   <a href="#nine-presets">Presets</a> &nbsp;·&nbsp;
+  <a href="#four-layouts">Layouts</a> &nbsp;·&nbsp;
+  <a href="#the-collection">Gallery</a> &nbsp;·&nbsp;
+  <a href="#animated-album-artwork">Animated&nbsp;artwork</a> &nbsp;·&nbsp;
   <a href="#frequency">Frequency</a> &nbsp;·&nbsp;
   <a href="#turntable">Turntable</a> &nbsp;·&nbsp;
-  <a href="#animated-album-artwork">Animated&nbsp;artwork</a> &nbsp;·&nbsp;
-  <a href="docs/settings.md">Settings</a> &nbsp;·&nbsp;
+  <a href="#features">Features</a> &nbsp;·&nbsp;
+  <a href="#install">Install</a> &nbsp;·&nbsp;
   <a href="docs/troubleshooting.md">Help</a>
 </p>
 
 <br>
 
 <p align="center">
-  <img src="docs/media/hero.webp" width="880" alt="Four Tonearm overlays on a dark stage. The large Turntable card spins a copper record in front of its sleeve, changes to a song with a long title that scrolls, then returns. Neon and Glass bars and a tall Editorial card sit around it.">
+  <img src="docs/media/hero.webp" width="880" alt="Four Tonearm overlays on a dark stage. The large Turntable card spins a copper record in front of its sleeve, changes to a song with a long title that scrolls, then returns. Below it sit an Apex bar with its diagonal cut and segmented progress and a Glass bar; beside it stands a tall Chromatic card with sleeves fanned behind the cover.">
 </p>
 
 Tonearm reads the track Windows already knows about, from Apple Music, Spotify or any other player in the volume flyout, and draws it inside OBS as a real source: title, artist, album, artwork and a progress bar that keeps moving between the player's updates. There's no browser source to host, no account to link and no API key to paste. Nine presets and four layouts range from a slim bar along the bottom of the screen to a tall card beside your camera.
@@ -51,42 +53,104 @@ Tonearm reads the track Windows already knows about, from Apple Music, Spotify o
 
 Each preset is its own idea of what a now-playing card should be, with its own type, surface and transitions, and each one takes its colors from the cover that's playing.
 
-- **Glass** frosts a blurred copy of the artwork into the card itself.
-- **Minimal** is flat and quiet, and shows only the time remaining.
-- **Neon** is dark glass with a glowing edge and progress line.
-- **Editorial** sets the title in a serif over full-bleed artwork.
-- **Turntable** puts the sleeve on the deck and the record on the platter. [More below.](#turntable)
-- **Apex** cuts the cover on a diagonal behind a luminous seam, with a heavy italic title and a segmented progress strip. In the square layout the whole cover stands in front of the seam.
-- **Halo** sets a round cover inside a fine progress ring.
-- **Frequency** adds eight bars that follow the real audio of an OBS source you choose. [How it listens.](docs/frequency-audio.md)
-- **Chromatic** fans palette-colored sleeves behind the cover over a field of the album's colors.
+| | |
+|---|---|
+| **Glass** | Frosts a blurred copy of the artwork into the card itself. |
+| **Minimal** | Flat and quiet, showing only the time remaining. |
+| **Neon** | Dark glass with a glowing edge and progress line. |
+| **Editorial** | Sets the title in a serif over full-bleed artwork. |
+| **Turntable** | Puts the sleeve on the deck and the record on the platter. [More below.](#turntable) |
+| **Apex** | Cuts the cover on a diagonal behind a luminous seam, with a heavy italic title and a segmented progress strip. |
+| **Halo** | Sets a round cover inside a fine progress ring. |
+| **Frequency** | Adds eight bars that follow the real audio of an OBS source you choose. [More below.](#frequency) |
+| **Chromatic** | Fans palette-colored sleeves behind the cover over a field of the album's colors. |
 
-### Every preset in every layout
+Apex, Halo, Frequency and Chromatic are new in 0.4.0.
 
-Each row is one preset in its vertical, square, expanded and compact layouts, rendered by Tonearm itself.
+## Four layouts
 
-<details open>
-<summary><b>New in 0.4.0:</b> Apex, Halo, Frequency and Chromatic</summary>
+<p align="center">
+  <img src="docs/media/layouts.webp" width="880" alt="The Editorial preset in all four layouts at once, vertical, square, expanded and compact, changing track together.">
+</p>
+
+Every preset comes in four shapes: compact and expanded bars, a square card and a tall vertical card. Each layout rearranges its content for the size you give it, and everything is drawn at the source's real size, so a bigger source gets sharper instead of stretching.
+
+## The collection
+
+<p align="center">
+  <img src="docs/media/collection.webp" width="880" alt="All nine presets as square cards in two rows, each with its name beneath: Glass, Minimal, Neon, Editorial and Turntable, then Apex, Halo, Frequency and Chromatic.">
+</p>
+
+Nine presets in four layouts make thirty-six overlays. Open a preset to see it in its vertical, square, expanded and compact layouts.
+
+<details>
+<summary><b>Glass</b></summary>
 <br>
-
-<img src="docs/media/presets/apex.webp" width="880" alt="Apex preset in its vertical, square, expanded and compact layouts">
-<img src="docs/media/presets/halo.webp" width="880" alt="Halo preset in its vertical, square, expanded and compact layouts">
-<img src="docs/media/presets/frequency.webp" width="880" alt="Frequency preset in its vertical, square, expanded and compact layouts">
-<img src="docs/media/presets/chromatic.webp" width="880" alt="Chromatic preset in its vertical, square, expanded and compact layouts">
-
+<img src="docs/media/presets/glass.webp" width="880" alt="Glass preset in its vertical, square, expanded and compact layouts">
 </details>
 
 <details>
-<summary>Glass, Minimal, Neon, Editorial and Turntable</summary>
+<summary><b>Minimal</b></summary>
 <br>
-
-<img src="docs/media/presets/glass.webp" width="880" alt="Glass preset in its vertical, square, expanded and compact layouts">
 <img src="docs/media/presets/minimal.webp" width="880" alt="Minimal preset in its vertical, square, expanded and compact layouts">
-<img src="docs/media/presets/neon.webp" width="880" alt="Neon preset in its vertical, square, expanded and compact layouts">
-<img src="docs/media/presets/editorial.webp" width="880" alt="Editorial preset in its vertical, square, expanded and compact layouts">
-<img src="docs/media/presets/turntable.webp" width="880" alt="Turntable preset in its vertical, square, expanded and compact layouts">
-
 </details>
+
+<details>
+<summary><b>Neon</b></summary>
+<br>
+<img src="docs/media/presets/neon.webp" width="880" alt="Neon preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Editorial</b></summary>
+<br>
+<img src="docs/media/presets/editorial.webp" width="880" alt="Editorial preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Turntable</b></summary>
+<br>
+<img src="docs/media/presets/turntable.webp" width="880" alt="Turntable preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Apex</b></summary>
+<br>
+<img src="docs/media/presets/apex.webp" width="880" alt="Apex preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Halo</b></summary>
+<br>
+<img src="docs/media/presets/halo.webp" width="880" alt="Halo preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Frequency</b></summary>
+<br>
+<img src="docs/media/presets/frequency.webp" width="880" alt="Frequency preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Chromatic</b></summary>
+<br>
+<img src="docs/media/presets/chromatic.webp" width="880" alt="Chromatic preset in its vertical, square, expanded and compact layouts">
+</details>
+
+## Animated album artwork
+
+<p align="center">
+  <a href="docs/media/artwork/artwork.mp4"><img src="docs/media/artwork/artwork.webp" width="880" alt="Five Tonearm overlays recorded in OBS, each playing an album's Apple Music motion artwork: SZA's SOS (waves around a figure on a diving board), Mariah Carey's Merry Christmas (falling snow), Ariana Grande's Positions, Shawn Mendes's Wonder and Katy Perry's 143 (a swirling pink vortex)."></a>
+</p>
+
+Many albums on Apple Music have a moving cover. Turn on **Animated artwork** and Tonearm finds that video for the album you're playing and plays it in place of the still cover, masked into whichever preset and layout you use. The clip above is a screen recording of Tonearm in OBS Studio on Windows 11 with Apple Music, edited only to crop it. ([MP4](docs/media/artwork/artwork.mp4), [GIF](docs/media/artwork/artwork.gif))
+
+- **Off unless you turn it on.** Track details always come from Windows on your PC. Only with this setting on does Tonearm send the artist and album name to an independent artwork lookup service to find the video.
+- **Cached on your PC.** Each video is downloaded once to `%LOCALAPPDATA%\Tonearm\MotionCache`. The next time the album plays, it starts instantly with no lookup.
+- **Light on the GPU.** *Smart* quality picks a resolution that matches the card's size on screen, instead of decoding 4K for a small overlay.
+- **Never a blank card.** When an album has no motion artwork, or the lookup fails, the still cover stays exactly as it was.
+
+You can also skip the online lookup and point Tonearm at a folder of your own videos. [Animated artwork](docs/animated-artwork.md) explains matching, quality, the cache and privacy.
 
 ## Frequency
 
@@ -115,43 +179,7 @@ The album sleeve stands at the back of the deck, and the record turns in front o
 - **The arm follows the song.** It tracks inward from the outer grooves as the song plays.
 - **Motion artwork on the sleeve.** With animated artwork on, the cover moves on the sleeve, never on the vinyl.
 
-<p align="center">
-  <img src="docs/media/turntable/expanded.webp" width="650" alt="Turntable preset in the expanded layout, playing Nobody Gets Me by SZA from SOS, with the tonearm on the grooves of a blue record.">
-</p>
-
-## Animated album artwork
-
-<p align="center">
-  <a href="docs/media/artwork/artwork.mp4"><img src="docs/media/artwork/artwork.webp" width="880" alt="Five Tonearm overlays recorded in OBS, each playing an album's Apple Music motion artwork: SZA's SOS (waves around a figure on a diving board), Mariah Carey's Merry Christmas (falling snow), Ariana Grande's Positions, Shawn Mendes's Wonder and Katy Perry's 143 (a swirling pink vortex)."></a>
-</p>
-
-Many albums on Apple Music have a moving cover. Turn on **Animated artwork** and Tonearm finds that video for the album you're playing and plays it in place of the still cover, masked into whichever preset and layout you use. The clip above is a screen recording of Tonearm in OBS Studio on Windows 11 with Apple Music, edited only to crop it. ([MP4](docs/media/artwork/artwork.mp4), [GIF](docs/media/artwork/artwork.gif))
-
-- **Off unless you turn it on.** Track details always come from Windows on your PC. Only with this setting on does Tonearm send the artist and album name to an independent artwork lookup service to find the video.
-- **Cached on your PC.** Each video is downloaded once to `%LOCALAPPDATA%\Tonearm\MotionCache`. The next time the album plays, it starts instantly with no lookup.
-- **Light on the GPU.** *Smart* quality picks a resolution that matches the card's size on screen, instead of decoding 4K for a small overlay.
-- **Never a blank card.** When an album has no motion artwork, or the lookup fails, the still cover stays exactly as it was.
-
-You can also skip the online lookup and point Tonearm at a folder of your own videos. [Animated artwork](docs/animated-artwork.md) explains matching, quality, the cache and privacy.
-
-```mermaid
-flowchart LR
-  P["Apple Music, Spotify,<br>any player"] -->|now playing| W["Windows media<br>controls"]
-  W -->|title, artist, album,<br>cover, position| T["Tonearm<br>in OBS"]
-  T -.->|"artist and album<br>(only with Animated artwork on)"| S["Artwork lookup<br>service"]
-  S -.->|motion video| C[("Cache on<br>your PC")]
-  C -.-> T
-```
-
-## Four layouts
-
-<p align="center">
-  <img src="docs/media/layouts.webp" width="880" alt="The Editorial preset in all four layouts at once, vertical, square, expanded and compact, changing track together.">
-</p>
-
-Every preset comes in four shapes: compact and expanded bars, a square card and a tall vertical card. Each layout rearranges its content for the size you give it, and everything is drawn at the source's real size, so a bigger source gets sharper instead of stretching.
-
-## The details
+## Features
 
 - **Finds your music automatically.** Anything that shows up in the Windows media flyout works. Apple Music, Spotify, TIDAL, Deezer, Amazon Music, foobar2000, MusicBee, VLC and Media Player are recognised by name.
 - **Picks the right player.** Automatic, a preferred order, or a strict allow list. Browsers are left out unless you include them, because they also report videos and ads.
@@ -171,7 +199,7 @@ Every preset comes in four shapes: compact and expanded bars, a square card and 
 
 You'll end up with `obs-plugins\64bit\tonearm.dll` and `data\obs-plugins\tonearm\`. To uninstall, close OBS and delete just those two; leave the rest of the `obs-plugins` and `data` folders alone. [Getting started](docs/getting-started.md) covers the details, the alternative `C:\ProgramData` location, and first-time setup. The separate `-pdb` zip holds debug symbols and is only needed for crash reports.
 
-## Requirements
+### Requirements
 
 | | |
 |---|---|
@@ -181,11 +209,13 @@ You'll end up with `obs-plugins\64bit\tonearm.dll` and `data\obs-plugins\tonearm
 | Animated artwork | Optional. Needs an internet connection the first time each album is played |
 | Linux, macOS | Builds and runs with sample tracks only; there is no media connection yet |
 
-## Privacy
+## Privacy and limitations
+
+### Privacy
 
 Without animated artwork, Tonearm makes no network requests: everything it shows comes from Windows on your PC. With the online animated artwork turned on, it sends the current artist and album name to the third-party lookup service [artwork.m8tec.top](https://artwork.m8tec.top), may ask Apple's public iTunes Search API about the same album to confirm the right edition, and downloads the video from Apple's CDN. Albums already in the cache need no requests at all. It never sends your Apple ID, credentials or listening history. Setting a local artwork folder turns the online lookup off entirely.
 
-## Limitations
+### Limitations
 
 - **The motion artwork lookup is unofficial.** It relies on an independent service that isn't run by Apple or by Tonearm. It can change or go away, and not every album has motion artwork.
 - **Frequency needs an audio source.** Windows media controls carry metadata, not audio, so the Frequency meter listens to an OBS audio source you pick. Without one it rests; it never animates on its own.
