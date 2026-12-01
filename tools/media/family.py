@@ -59,7 +59,7 @@ def still_sheet(preset, track, out, W=1760, H=620, content_w=1640, tint=None):
     return bg
 
 
-def animated(preset, tracks, out, W=1760, H=680, content_w=1600, hold=4.0, fps=30, tint=None, audio="none"):
+def animated(preset, tracks, out, W=1760, H=680, content_w=1600, hold=4.0, fps=30, tint=None, audio="none", webp_quality=82):
     pos = geometry(preset, W, H, content_w)
     a, b = tracks
     start, c1 = 1.5, 1.5 + hold
@@ -90,7 +90,7 @@ record {start} {end} {{OUT}}
         layers.append((frames, (int(round(x)) - l, int(round(y)) - t)))
     comp = composite_frames(bg, layers, WORK / out.stem / "comp")
     save_png(Image.open(comp[0]), WORK / out.stem / "poster.png")
-    encode_animation(comp, out_webp=out, fps=fps, webp_quality=82)
+    encode_animation(comp, out_webp=out, fps=fps, webp_quality=webp_quality)
 
 
 if __name__ == "__main__":
@@ -99,7 +99,8 @@ if __name__ == "__main__":
         animated("editorial", (1, 4), OUT / "layouts.webp", tint=(80, 170, 150))
     if which in ("all", "frequency"):
         # Generated test audio through the plugin's own analyzer (see sequence.cpp).
-        animated("frequency", (1, 4), OUT / "frequency.webp", tint=(80, 150, 170), audio="synth")
+        animated("frequency", (1, 4), OUT / "frequency.webp", tint=(80, 150, 170), audio="synth",
+                 webp_quality=68)  # eight moving bars in four cards: lighter at no visible cost
     if which in ("all", "sheets"):
         for p in ["glass", "minimal", "neon", "editorial", "turntable", "apex", "halo", "frequency", "chromatic"]:
             still_sheet(p, 2, OUT / "presets" / f"{p}.webp", tint=(170, 80, 200))

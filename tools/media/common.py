@@ -43,6 +43,7 @@ class Shot:
     status: str = "playing"
     at: float = 1.6
     margin: int = 40
+    audio: str = "none"  # Frequency input: none | synth (generated test audio)
 
 
 def actual_margin(shot: Shot) -> int:
@@ -61,7 +62,7 @@ def render_still(shot: Shot) -> Image.Image:
             [str(RENDER), "still", "--preset", shot.preset, "--layout", shot.layout,
              "--track", str(shot.track), "--pos", str(shot.pos), "--status", shot.status,
              "--scale", str(shot.scale), "--margin", str(shot.margin), "--at", str(shot.at),
-             "--bg", "none", "--out", str(out)],
+             "--audio", shot.audio, "--bg", "none", "--out", str(out)],
             check=True, stdout=subprocess.DEVNULL)
         return Image.open(out).convert("RGBA").copy()
 

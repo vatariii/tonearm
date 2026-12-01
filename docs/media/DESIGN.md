@@ -18,7 +18,7 @@ Tonearm's cards are the subject, so the page around them stays dark, quiet and n
 | Ink Dark | `#ECE8F0` | Logo on dark backgrounds |
 | Badge | `#4A4458` | Shields.io badge colour |
 
-Stage tints used so far: hero `(226, 128, 84)` (Turntable at the center since 0.3.0), presets `(76, 178, 150)`, layouts `(80, 170, 150)`, frequency `(80, 150, 170)`, preset sheets `(170, 80, 200)`, animated artwork collection `(120, 132, 170)`. Per-album clips take the median colour of their own cover.
+Stage tints used so far: hero `(226, 128, 84)` (Turntable at the center since 0.3.0), presets `(76, 178, 150)`, layouts `(80, 170, 150)`, frequency `(80, 150, 170)`, preset sheets `(170, 80, 200)`, collection `(150, 120, 190)`, animated artwork collection `(120, 132, 170)`. Per-album clips take the median colour of their own cover.
 
 ## Type
 
@@ -40,7 +40,7 @@ Stage tints used so far: hero `(226, 128, 84)` (Turntable at the center since 0.
 ## Motion
 
 - 30 fps, seamless loops. Rendered loops are closed by seeking the timeline back to its start; recorded loops are closed with a 0.6 s crossfade.
-- One thing moves at a time where possible: the hero changes one card's track, the preset loop changes one style every 3 s across all nine presets, the layouts loop changes track every 4 s.
+- One thing moves at a time where possible: the hero changes one card's track (Turntable, beside still Apex, Glass and Chromatic cards, so both the original five and the 0.4.0 presets are in the first image), the preset loop changes one style every 3 s across all nine presets, the layouts loop changes track every 4 s.
 - No invented motion. Rendered media comes from Tonearm's real scene, rasterizer and compositor (`tonearm-render`, `tonearm-sequence`). Animated artwork comes only from recordings of the plugin in OBS.
 
 ## Formats
@@ -61,6 +61,7 @@ cmake -S . -B build -DTONEARM_BUILD_PLUGIN=OFF && cmake --build build   # tonear
 tools/media/build-sequence.sh                                            # tonearm-sequence
 python3 tools/media/download_button.py
 python3 tools/media/hero.py
+python3 tools/media/collection.py
 python3 tools/media/cycles.py
 python3 tools/media/family.py      # layouts, frequency, sheets
 python3 tools/media/artwork.py RECORDING.mp4 docs/media/artwork

@@ -137,4 +137,15 @@ GPU load, encoder impact and hardware decoding on Windows still need measuring o
 
 ## Privacy and network
 
+Where the data goes. The dotted paths exist only while the online animated artwork is turned on.
+
+```mermaid
+flowchart LR
+  P["Apple Music, Spotify,<br>any player"] -->|now playing| W["Windows media<br>controls"]
+  W -->|title, artist, album,<br>cover, position| T["Tonearm<br>in OBS"]
+  T -.->|"artist and album<br>(only with Animated artwork on)"| S["Artwork lookup<br>service"]
+  S -.->|motion video| C[("Cache on<br>your PC")]
+  C -.-> T
+```
+
 With static artwork selected, Tonearm makes no motion-artwork network requests. With animated artwork selected and no local folder, Windows Tonearm first checks its private album/video cache, and only sends the playing artist and album to artwork.m8tec.top for HLS URL discovery when no cached match exists. A public iTunes catalog-ID lookup is also used as a fallback when the service's name search fails. With a local folder set, Tonearm uses only local files. Every request is HTTPS with Windows' normal certificate checks. Since 0.3.1 redirects are only followed to the same lookup host, or for videos to Apple's own media servers (apple.com and mzstatic.com); anything else is refused and the still cover stays.
