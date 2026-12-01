@@ -4,6 +4,11 @@ All notable changes to Tonearm are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- Surface Opacity now fades the Editorial and Turntable backgrounds too. Before, both presets ignored values between 1% and 99% and only reacted at 0%. Turntable keeps the tonearm's bearing solid while the plinth fades.
+- Editorial no longer loses its album art at 0% Surface Opacity. The background disappears and the cover stays.
+
 ## [0.4.0] - 2026-12-01
 
 Four new presets, a meter that follows your real audio, better long-title scrolling and the new Tonearm identity.
