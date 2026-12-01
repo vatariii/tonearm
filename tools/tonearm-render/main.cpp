@@ -48,6 +48,7 @@ struct Args {
 	std::string audio = "none"; // none | silence | synth | sine:<hz> | path to a .wav file
 	std::string fixture;        // generated cover with a difficult palette
 	bool unknownDuration = false;
+	float opacity = -1;
 	bool marqueeLoop = false;
 	double frameFrom = 0.8;
 	std::string titleFont; // design studies: "Family:weight[:size[:tracking]]"
@@ -109,6 +110,8 @@ Args parse(int argc, char **argv)
 			a.marqueeLoop = next() == "loop";
 		else if (k == "--from")
 			a.frameFrom = std::atof(next().c_str());
+		else if (k == "--opacity")
+			a.opacity = std::stof(next()) / 100.0f;
 		else if (k == "--size") {
 			const std::string v = next();
 			std::sscanf(v.c_str(), "%dx%d", &a.width, &a.height);
@@ -373,6 +376,7 @@ int main(int argc, char **argv)
 	style.width = static_cast<int>(std::lround(style.width * a.scale));
 	style.height = static_cast<int>(std::lround(style.height * a.scale));
 	style.reducedMotion = a.reduced;
+	if (a.opacity >= 0) { style.surfaceOpacity = a.opacity; style.showSurface = a.opacity > 0.001f; }
 	style.variant = a.variant;
 	style.marqueeLoop = a.marqueeLoop;
 	if (!a.titleFont.empty()) {
@@ -533,6 +537,6 @@ int main(int argc, char **argv)
 	std::fprintf(stderr, "usage: tonearm-render still|transition|marquee|pause|seek|record [--preset glass|minimal|neon|editorial|turntable|apex|halo|frequency|chromatic] "
 			     "[--layout compact|expanded|square|vertical] [--track N] [--to N] [--pos S] [--status playing|paused] "
 			     "[--scale F] [--out file.png] [--outdir dir] [--bg stage|none] [--no-art] [--reduced-motion] [--tracks manifest.tsv]\n"
-			     "       [--variant N] [--audio none|silence|synth|sine:HZ|file.wav] [--fixture white|black|gray|saturated|muddy] [--unknown-duration]\n");
+			     "       [--variant N] [--audio none|silence|synth|sine:HZ|file.wav] [--fixture white|black|gray|saturated|muddy] [--unknown-duration] [--opacity 0-100]\n");
 	return 2;
 }

@@ -196,6 +196,8 @@ void editorialSurface(Image &card, const Style &s, const DisplayContent &c, cons
 		Image bd = backdrop(c, p, w, h, 1.0f);
 		composite(card, bd, 0, 0, 0.22f * s.backdropBlur);
 	}
+	// Surface Opacity fades the paper behind the cover; the cover itself stays solid.
+	multiplyAlpha(card, s.surfaceOpacity);
 
 	if (hasArt) {
 		// Feather the inner edge of the artwork into the surface, over a haze of its own
@@ -358,9 +360,10 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 	const Rect full{0, 0, static_cast<float>(W), static_cast<float>(H)};
 	Image surface(W, H);
 	const Rect card = L.card;
-	const bool drawSurface = s.showSurface;
+	// Editorial bakes its cover into the surface, so it still paints the card at 0% to keep the art.
+	const bool drawSurface = s.showSurface || (comp == Composition::Editorial && L.artVisible);
 	if (drawSurface) {
-		if (s.shadowStrength > 0 && L.cardShape.empty()) {
+		if (s.showSurface && s.shadowStrength > 0 && L.cardShape.empty()) {
 			const float k = s.shadowStrength;
 			// Two shadows: a tight contact shadow and a broad ambient one.
 			dropShadow(surface, card, L.cardRadius, 3.0f * u, 1.0f * u, Color{0, 0, 0, 0.28f * k});
@@ -394,6 +397,8 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 			}
 			fillRoundRect(cardImg, {0, 0, card.w, card.h * 0.5f}, 0, Paint::linear({0, 0}, {0, card.h * 0.5f},
 				{{0, Color::hex("#ffffff0d")}, {1, Color::hex("#ffffff00")}}));
+			// Fade the plinth, but keep the tonearm's bearing housing solid.
+			multiplyAlpha(cardImg, s.surfaceOpacity);
 			if (L.recordVisible)
 				turntable::drawPlinthHardware(cardImg, {L.armPivot.x - card.x, L.armPivot.y - card.y}, L.record.w * 0.5f);
 			break;
@@ -402,7 +407,7 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 			paintCollectionCard(cardImg, s, c, *set, u);
 			break;
 		}
-		if (s.noise > 0)
+		if (s.noise > 0 && s.showSurface)
 			addNoise(cardImg, s.noise, static_cast<uint32_t>(set->serial * 2654435761u));
 		if (collection)
 			maskCollectionCard(cardImg, L);
@@ -431,7 +436,7 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 		// Inner hairline catches light along the edge.
 		if (collection) {
 			strokeCollectionCard(cardImg, s, *set, u);
-		} else if (s.borderOpacity > 0 && comp != Composition::Neon) {
+		} else if (s.showSurface && s.borderOpacity > 0 && comp != Composition::Neon) {
 			strokeRoundRect(cardImg, {0, 0, card.w, card.h}, L.cardRadius, std::max(1.0f, u),
 					Paint::linear({0, 0}, {0, card.h},
 						      {{0, Color{1, 1, 1, s.borderOpacity}}, {1, Color{1, 1, 1, s.borderOpacity * 0.35f}}}));
