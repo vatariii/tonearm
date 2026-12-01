@@ -4,6 +4,30 @@ All notable changes to Tonearm are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-01
+
+Four new presets, a meter that follows your real audio, better long-title scrolling and the new Tonearm identity.
+
+### Added
+
+- Four new presets, each with its own Compact, Expanded, Square and Vertical layouts:
+  - **Apex**: a graphite panel with a diagonal cut through the cover (still and animated artwork are masked the same way), a luminous seam, a heavy italic title, a segmented progress strip and a directional wipe between songs. In Square the whole cover stands in front of the seam on a soft bleed of its own light, so titles and faces near the edges of a cover are never cropped away.
+  - **Halo**: a round cover inside a fine elapsed ring with a marked start, a bead at the playhead and a soft glow, with the title in EB Garamond.
+  - **Frequency**: eight bars driven by the real audio of an OBS source you pick (default None), in an anodized housing that rests in a finished, unlit state when there is no audio. Sensitivity, smoothing and peak markers can be adjusted. See [docs/frequency-audio.md](docs/frequency-audio.md) for what it measures and its privacy guarantees.
+  - **Chromatic**: a color field built from the cover's palette, physical palette sleeves fanned behind the cover, bold type and a thin progress line with a playhead.
+- Under Reduce motion, Apex's wipe becomes a crossfade, Chromatic's sleeves stay still and Frequency's bars are calmer without peak markers.
+- The Tonearm Brand Kit v1.0 identity: the Compact turntable emblem with the Young Serif wordmark in the README, the "by vatari" endorsement, and the app icon embedded in `tonearm.dll`. The plugin's description now reads "A Vatari project, created by Carlos".
+
+### Changed
+
+- Long titles in every preset now read through once instead of looping: they hold at the start, glide to the last character, hold on the ending, then fade back to the start. Only one copy is ever on screen, the soft edge appears only where more text is hidden, and heavy italics are no longer clipped. A title that fits never moves, and Reduce motion still shortens it with an ellipsis.
+- Existing presets and saved scenes are unchanged apart from that scrolling: the new preset IDs are appended, and an unknown preset ID falls back to Glass.
+
+### Fixed
+
+- On Windows, the bundled EB Garamond (used by Editorial and Halo) could fall back to a sans-serif font, because DirectWrite lists it as "EB Garamond 12". Fonts are now also matched by their typographic family name.
+- Changing a source's layout or size could briefly draw the old layout cut off inside the new canvas, and a restyle between differently shaped cards could leave the old card's edge visible until the end of the fade. The new layout now replaces the old one at once, and OBS gets the new size only when it is on screen.
+
 ## [0.3.1] - 2026-11-26
 
 Stability and security fixes from an external code audit of 0.3.0. No new features, and every preset looks as it did. Per-finding details are in [docs/audit/v0.3.1.md](docs/audit/v0.3.1.md).
@@ -90,7 +114,8 @@ Internal preview, never published as a GitHub release. Everything below ships in
 - Bundled Inter, IBM Plex and EB Garamond fonts (SIL OFL 1.1).
 - `tonearm-render`, a headless renderer for documentation images, and a scripted test player (`TONEARM_SCRIPTED_MEDIA=1`).
 
-[Unreleased]: https://github.com/vatariii/tonearm/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/vatariii/tonearm/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/vatariii/tonearm/releases/tag/v0.4.0
 [0.3.1]: https://github.com/vatariii/tonearm/releases/tag/v0.3.1
 [0.3.0]: https://github.com/vatariii/tonearm/releases/tag/v0.3.0
 [0.2.0]: https://github.com/vatariii/tonearm/releases/tag/v0.2.0

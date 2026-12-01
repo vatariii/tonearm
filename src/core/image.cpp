@@ -140,7 +140,7 @@ Image resize(const Image &src, int w, int h)
 	return out;
 }
 
-Image coverFit(const Image &src, int w, int h)
+Image coverFit(const Image &src, int w, int h, float focusY)
 {
 	if (src.empty() || w <= 0 || h <= 0)
 		return Image(std::max(0, w), std::max(0, h));
@@ -152,7 +152,7 @@ Image coverFit(const Image &src, int w, int h)
 		cx = (src.width() - cw) / 2;
 	} else if (sa < da) {
 		ch = std::max(1, static_cast<int>(std::lround(src.width() / da)));
-		cy = (src.height() - ch) / 2;
+		cy = static_cast<int>((src.height() - ch) * std::clamp(focusY, 0.0f, 1.0f)); // truncates: 0.5 matches the old centered crop exactly
 	}
 	Image crop(cw, ch);
 	for (int y = 0; y < ch; ++y)
@@ -400,6 +400,11 @@ void strokeRoundRect(Image &dst, const Rect &r, float radius, float width, const
 		const float inner = std::clamp(0.5f - (d + width), 0.0f, 1.0f);
 		return outer - inner;
 	});
+}
+
+void fillCoverage(Image &dst, const Rect &bounds, const Paint &paint, const std::function<float(float, float)> &coverage, float opacity)
+{
+	paintShape(dst, bounds, paint, opacity, coverage);
 }
 
 void dropShadow(Image &dst, const Rect &r, float radius, float blurRadius, float offsetY, const Color &color)

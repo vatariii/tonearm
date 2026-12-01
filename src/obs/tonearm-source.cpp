@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "tonearm-source.hpp"
 
+#include "audio-tap.hpp"
 #include "core/demo.hpp"
 #include "gpu-compositor.hpp"
 #include "media-service.hpp"
@@ -41,6 +42,7 @@ struct TonearmSource {
 	Style pendingStyle;
 	SelectionPolicy pendingPolicy;
 	std::vector<TrackInfo> sampleTracks; // guarded by pendingMutex
+	std::string pendingAudioSource;      // Frequency: selected source UUID, guarded by pendingMutex
 
 	// Graphics thread state
 	Style style;
@@ -57,7 +59,14 @@ struct TonearmSource {
 	int sampleIndex = -1;
 	double sampleStartedAt = 0;
 
+	// Frequency: a tap on the selected source exists only while this overlay shows
+	// the Frequency preset; it is released two seconds after the overlay is hidden.
+	std::string audioSource;
+	uint64_t audioTap = 0;
+	double audioUnneededSince = -1;
+
 	std::atomic<uint32_t> width{560}, height{168};
+	std::atomic<bool> hasShownLayers{false};
 	PropertiesContext props;
 
 	explicit TonearmSource(obs_source_t *src, obs_data_t *settings) : source(src)
@@ -77,6 +86,7 @@ struct TonearmSource {
 	~TonearmSource()
 	{
 		worker.reset(); // joins the raster thread before GPU teardown
+		AudioTaps::instance().unsubscribe(audioTap);
 		MediaService::instance().release();
 	}
 
@@ -85,8 +95,13 @@ struct TonearmSource {
 		syncPreset(settings);
 		Style s = styleFromSettings(settings);
 		SelectionPolicy p = policyFromSettings(settings);
-		width = static_cast<uint32_t>(s.width);
-		height = static_cast<uint32_t>(s.height);
+		// Once something is on screen, the reported size follows the deck being drawn
+		// (see tick), so OBS never shows the old layout cropped to the new size while
+		// the new one is still being rasterized.
+		if (!hasShownLayers) { // set on the graphics thread; the scene itself is not read here
+			width = static_cast<uint32_t>(s.width);
+			height = static_cast<uint32_t>(s.height);
+		}
 		motion.configure(s); // UI thread: creates or tears down the animated artwork player
 		std::lock_guard<std::mutex> lock(pendingMutex);
 		if (s.sampleWhenIdle && sampleTracks.empty()) {
@@ -99,6 +114,7 @@ struct TonearmSource {
 		}
 		pendingStyle = std::move(s);
 		pendingPolicy = std::move(p);
+		pendingAudioSource = obs_data_get_string(settings, "freq_source");
 		hasPending = true;
 	}
 
@@ -145,7 +161,14 @@ struct TonearmSource {
 				scene->setStyle(style);
 				hasPending = false;
 			}
+			if (pendingAudioSource != audioSource) {
+				AudioTaps::instance().unsubscribe(audioTap);
+				audioTap = 0;
+				audioSource = pendingAudioSource;
+			}
 		}
+		const bool showingNow = obs_source_showing(source);
+		updateAudioTap(showingNow || scene->visible());
 
 		// Nothing to do while the source is not visible anywhere (keeps CPU at zero in game scenes
 		// that don't include the overlay). Media snapshots are still kept fresh by the provider.
@@ -177,9 +200,16 @@ struct TonearmSource {
 		in.session = session;
 		in.now = now;
 		in.motion = motion.frame();
+		if (audioTap)
+			in.spectrum = AudioTaps::instance().frame(audioTap);
 
 		if (auto r = worker->takeLayers())
 			scene->provideLayers(r->key, std::move(r->set));
+		if (const auto &shown = scene->currentLayers(); shown && shown->layout.width > 0 && shown->layout.height > 0) {
+			width = static_cast<uint32_t>(shown->layout.width);
+			height = static_cast<uint32_t>(shown->layout.height);
+			hasShownLayers = true;
+		}
 		if (auto r = worker->takeTimes())
 			scene->provideTimes(r->key, std::move(r->times));
 
@@ -189,6 +219,28 @@ struct TonearmSource {
 			worker->submit(*req);
 		if (auto req = scene->timeRequest(); req && req->key != worker->lastSubmittedTimeKey())
 			worker->submit(*req);
+	}
+
+	void updateAudioTap(bool visible)
+	{
+		const bool wanted = visible && style.composition == Composition::Frequency && !audioSource.empty();
+		if (wanted) {
+			audioUnneededSince = -1;
+			if (!audioTap)
+				audioTap = AudioTaps::instance().subscribe(audioSource);
+			return;
+		}
+		if (!audioTap)
+			return;
+		if (audioUnneededSince < 0)
+			audioUnneededSince = t;
+		// A short grace period keeps quick scene switches from re-attaching.
+		const bool presetChanged = style.composition != Composition::Frequency || audioSource.empty();
+		if (presetChanged || t - audioUnneededSince > 2.0) {
+			AudioTaps::instance().unsubscribe(audioTap);
+			audioTap = 0;
+			audioUnneededSince = -1;
+		}
 	}
 
 	void render()

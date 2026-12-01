@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include "audio-tap.hpp"
 #include "media-service.hpp"
 #include "tonearm-source.hpp"
 
@@ -9,7 +10,7 @@ OBS_MODULE_USE_DEFAULT_LOCALE("tonearm", "en-US")
 
 MODULE_EXPORT const char *obs_module_description(void)
 {
-	return "Tonearm: a now playing overlay for music from Apple Music, Spotify and other Windows media players.";
+	return "Tonearm: a now playing overlay for music from Apple Music, Spotify and other Windows media players. A Vatari project, created by Carlos.";
 }
 
 MODULE_EXPORT const char *obs_module_name(void)
@@ -26,6 +27,7 @@ bool obs_module_load(void)
 
 void obs_module_unload(void)
 {
+	tonearm::AudioTaps::instance().shutdown();
 	tonearm::MediaService::instance().shutdown();
 	blog(LOG_INFO, "[tonearm] unloaded");
 }

@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <functional>
 #include <vector>
 
 namespace tonearm {
@@ -46,7 +47,7 @@ using ImagePtr = std::shared_ptr<const Image>;
 Image resize(const Image &src, int w, int h);
 
 // Crops the centered region matching the target aspect ratio, then resizes ("cover" fit).
-Image coverFit(const Image &src, int w, int h);
+Image coverFit(const Image &src, int w, int h, float focusY = 0.5f);
 
 // Approximate gaussian blur using three box passes. Radius in pixels.
 void blur(Image &img, float radius);
@@ -102,6 +103,10 @@ void fillRoundRect(Image &dst, const Rect &r, float radius, const Paint &paint, 
 
 // Strokes the inside edge of a rounded rectangle.
 void strokeRoundRect(Image &dst, const Rect &r, float radius, float width, const Paint &paint, float opacity = 1.0f);
+
+// Fills any shape given its anti-aliased coverage (0..1) at a pixel center, within `bounds`.
+void fillCoverage(Image &dst, const Rect &bounds, const Paint &paint, const std::function<float(float, float)> &coverage,
+		  float opacity = 1.0f);
 
 // Renders a soft drop shadow of a rounded rectangle.
 void dropShadow(Image &dst, const Rect &r, float radius, float blurRadius, float offsetY, const Color &color);

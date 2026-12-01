@@ -1,14 +1,14 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/brand/wordmark-dark.svg">
-    <img src="docs/media/brand/wordmark-light.svg" alt="Tonearm" width="300">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/brand/readme-wordmark-dark.svg">
+    <img src="docs/media/brand/readme-wordmark-light.svg" alt="Tonearm" width="300">
   </picture>
 </p>
 
 <p align="center">
   <b>Your music, beautifully presented.</b><br>
-  A native now-playing source for OBS Studio, with colors drawn from the artwork,
-  optional animated album art and a living vinyl turntable.
+  A native now-playing source for OBS Studio: nine presets with colors drawn from the artwork,
+  optional animated album art, a living vinyl turntable and a meter that follows your real audio.
 </p>
 
 <p align="center">
@@ -22,12 +22,13 @@
 
 <p align="center">
   <sub>Windows 10 and 11, 64-bit &nbsp;·&nbsp; OBS Studio 30.2 or newer<br>
-  Version 0.3.1 &nbsp;·&nbsp; A&nbsp;zip, no&nbsp;installer &nbsp;·&nbsp; <a href="LICENSE">Free&nbsp;and&nbsp;open&nbsp;source</a></sub>
+  Version 0.4.0 &nbsp;·&nbsp; A&nbsp;zip, no&nbsp;installer &nbsp;·&nbsp; <a href="LICENSE">Free&nbsp;and&nbsp;open&nbsp;source</a></sub>
 </p>
 
 <p align="center">
   <a href="#install">Install</a> &nbsp;·&nbsp;
-  <a href="#five-presets">Presets</a> &nbsp;·&nbsp;
+  <a href="#nine-presets">Presets</a> &nbsp;·&nbsp;
+  <a href="#frequency">Frequency</a> &nbsp;·&nbsp;
   <a href="#turntable">Turntable</a> &nbsp;·&nbsp;
   <a href="#animated-album-artwork">Animated&nbsp;artwork</a> &nbsp;·&nbsp;
   <a href="docs/settings.md">Settings</a> &nbsp;·&nbsp;
@@ -40,12 +41,12 @@
   <img src="docs/media/hero.webp" width="880" alt="Four Tonearm overlays on a dark stage. The large Turntable card spins a copper record in front of its sleeve, changes to a song with a long title that scrolls, then returns. Neon and Glass bars and a tall Editorial card sit around it.">
 </p>
 
-Tonearm reads the track Windows already knows about, from Apple Music, Spotify or any other player in the volume flyout, and draws it inside OBS as a real source: title, artist, album, artwork and a progress bar that keeps moving between the player's updates. There's no browser source to host, no account to link and no API key to paste. Five presets and four layouts range from a slim bar along the bottom of the screen to a tall card beside your camera.
+Tonearm reads the track Windows already knows about, from Apple Music, Spotify or any other player in the volume flyout, and draws it inside OBS as a real source: title, artist, album, artwork and a progress bar that keeps moving between the player's updates. There's no browser source to host, no account to link and no API key to paste. Nine presets and four layouts range from a slim bar along the bottom of the screen to a tall card beside your camera.
 
-## Five presets
+## Nine presets
 
 <p align="center">
-  <img src="docs/media/presets.webp" width="880" alt="One expanded Tonearm card changing through the five presets in turn, Glass, Minimal, Neon, Editorial and Turntable, with the active name underlined below.">
+  <img src="docs/media/presets.webp" width="880" alt="One expanded Tonearm card changing through the nine presets in turn, Glass, Minimal, Neon, Editorial, Turntable, Apex, Halo, Frequency and Chromatic, with the active name underlined below. Frequency's bars move with audio.">
 </p>
 
 Each preset is its own idea of what a now-playing card should be, with its own type, surface and transitions, and each one takes its colors from the cover that's playing.
@@ -55,9 +56,28 @@ Each preset is its own idea of what a now-playing card should be, with its own t
 - **Neon** is dark glass with a glowing edge and progress line.
 - **Editorial** sets the title in a serif over full-bleed artwork.
 - **Turntable** puts the sleeve on the deck and the record on the platter. [More below.](#turntable)
+- **Apex** cuts the cover on a diagonal behind a luminous seam, with a heavy italic title and a segmented progress strip. In the square layout the whole cover stands in front of the seam.
+- **Halo** sets a round cover inside a fine progress ring.
+- **Frequency** adds eight bars that follow the real audio of an OBS source you choose. [How it listens.](docs/frequency-audio.md)
+- **Chromatic** fans palette-colored sleeves behind the cover over a field of the album's colors.
+
+### Every preset in every layout
+
+Each row is one preset in its vertical, square, expanded and compact layouts, rendered by Tonearm itself.
+
+<details open>
+<summary><b>New in 0.4.0:</b> Apex, Halo, Frequency and Chromatic</summary>
+<br>
+
+<img src="docs/media/presets/apex.webp" width="880" alt="Apex preset in its vertical, square, expanded and compact layouts">
+<img src="docs/media/presets/halo.webp" width="880" alt="Halo preset in its vertical, square, expanded and compact layouts">
+<img src="docs/media/presets/frequency.webp" width="880" alt="Frequency preset in its vertical, square, expanded and compact layouts">
+<img src="docs/media/presets/chromatic.webp" width="880" alt="Chromatic preset in its vertical, square, expanded and compact layouts">
+
+</details>
 
 <details>
-<summary>All twenty preset and layout combinations</summary>
+<summary>Glass, Minimal, Neon, Editorial and Turntable</summary>
 <br>
 
 <img src="docs/media/presets/glass.webp" width="880" alt="Glass preset in its vertical, square, expanded and compact layouts">
@@ -68,13 +88,27 @@ Each preset is its own idea of what a now-playing card should be, with its own t
 
 </details>
 
+## Frequency
+
+<p align="center">
+  <img src="docs/media/frequency.webp" width="880" alt="The Frequency preset in its vertical, square, expanded and compact layouts. Eight bars rise and fall with the music while the track plays.">
+</p>
+
+Frequency is the one preset that listens. Pick an OBS audio source, ideally an **Application Audio Capture** of your music player, and eight bars follow what that source actually plays, from bass on the left to treble on the right. Sensitivity, smoothing and peak markers are adjustable.
+
+- **Real audio or nothing.** With no source, a muted player or silence, the meter rests in its finished, unlit state. It never animates on its own, never guesses from the track's progress and never falls back to your microphone or desktop audio.
+- **Stays on your PC.** The audio is analyzed in memory 50 times a second and then discarded. Nothing is recorded, stored or sent anywhere.
+- **Calmer under Reduce motion,** without peak markers.
+
+The clip above is rendered by Tonearm's own analyzer and renderer from generated test audio. [Frequency audio](docs/frequency-audio.md) explains what it measures and how to pick a source.
+
 ## Turntable
 
 <p align="center">
   <img src="docs/media/turntable/palettes.webp" width="880" alt="Five Turntable cards in the square layout, each with a real album: SZA's SOS on blue vinyl, Shawn Mendes's Wonder on black, Mariah Carey's Merry Christmas on red, Ariana Grande's Positions on black and Katy Perry's 143 on deep pink.">
 </p>
 
-New in 0.3.0. The album sleeve stands at the back of the deck, and the record turns in front of it under a fixed light, so you can see it spin. When you pause, the tonearm lifts to its rest and the platter coasts to a stop. When the next song starts, a fresh record settles onto the platter and the arm sets down on the lead-in.
+The album sleeve stands at the back of the deck, and the record turns in front of it under a fixed light, so you can see it spin. When you pause, the tonearm lifts to its rest and the platter coasts to a stop. When the next song starts, a fresh record settles onto the platter and the arm sets down on the lead-in.
 
 - **A pressing for every album.** The vinyl takes its color from the cover but never blends into the sleeve. Dark covers get bright records and light covers get deep ones. Black-and-white covers get classic black vinyl.
 - **Labels with character.** Each album gets its own center label in one of five understated styles, so a whole album plays on the same record.
@@ -91,7 +125,7 @@ New in 0.3.0. The album sleeve stands at the back of the deck, and the record tu
   <a href="docs/media/artwork/artwork.mp4"><img src="docs/media/artwork/artwork.webp" width="880" alt="Five Tonearm overlays recorded in OBS, each playing an album's Apple Music motion artwork: SZA's SOS (waves around a figure on a diving board), Mariah Carey's Merry Christmas (falling snow), Ariana Grande's Positions, Shawn Mendes's Wonder and Katy Perry's 143 (a swirling pink vortex)."></a>
 </p>
 
-Many albums on Apple Music have a moving cover. Turn on **Animated artwork** and Tonearm finds that video for the album you're playing and plays it in place of the still cover, masked into whichever preset and layout you use. The clip above is a screen recording of Tonearm 0.2.0 in OBS Studio on Windows 11 with Apple Music, edited only to crop it. ([MP4](docs/media/artwork/artwork.mp4), [GIF](docs/media/artwork/artwork.gif))
+Many albums on Apple Music have a moving cover. Turn on **Animated artwork** and Tonearm finds that video for the album you're playing and plays it in place of the still cover, masked into whichever preset and layout you use. The clip above is a screen recording of Tonearm in OBS Studio on Windows 11 with Apple Music, edited only to crop it. ([MP4](docs/media/artwork/artwork.mp4), [GIF](docs/media/artwork/artwork.gif))
 
 - **Off unless you turn it on.** Track details always come from Windows on your PC. Only with this setting on does Tonearm send the artist and album name to an independent artwork lookup service to find the video.
 - **Cached on your PC.** Each video is downloaded once to `%LOCALAPPDATA%\Tonearm\MotionCache`. The next time the album plays, it starts instantly with no lookup.
@@ -130,7 +164,7 @@ Every preset comes in four shapes: compact and expanded bars, a square card and 
 
 ## Install
 
-1. Download `tonearm-v0.3.1-windows-x64.zip` from the [latest release](https://github.com/vatariii/tonearm/releases/latest). Not the `-pdb` zip, and not the source code archives.
+1. Download `tonearm-v0.4.0-windows-x64.zip` from the [latest release](https://github.com/vatariii/tonearm/releases/latest). Not the `-pdb` zip, and not the source code archives.
 2. Close OBS completely, including from the system tray.
 3. Extract the zip into your OBS folder, usually `C:\Program Files\obs-studio`. It contains an `obs-plugins` and a `data` folder that **merge** into the ones already there; if Windows asks, choose to merge, never to replace.
 4. Start OBS, click **+** under Sources and add **Tonearm Now Playing**.
@@ -154,7 +188,7 @@ Without animated artwork, Tonearm makes no network requests: everything it shows
 ## Limitations
 
 - **The motion artwork lookup is unofficial.** It relies on an independent service that isn't run by Apple or by Tonearm. It can change or go away, and not every album has motion artwork.
-- **No audio visualizer.** Windows media controls carry metadata, not audio, and a visualizer that moved without real audio would be pretending.
+- **Frequency needs an audio source.** Windows media controls carry metadata, not audio, so the Frequency meter listens to an OBS audio source you pick. Without one it rests; it never animates on its own.
 - **Position is extrapolated** between the player's reports and is accurate to about a second.
 - **Artwork resolution is up to the player.** Some players hand Windows a small thumbnail, which looks soft on large layouts.
 - **No playback controls.** Tonearm shows what's playing; it doesn't play, pause or skip.
@@ -164,7 +198,7 @@ More in [Troubleshooting](docs/troubleshooting.md).
 
 ## Documentation
 
-[Getting started](docs/getting-started.md) · [Settings reference](docs/settings.md) · [Animated artwork](docs/animated-artwork.md) · [Troubleshooting](docs/troubleshooting.md) · [Architecture](docs/architecture.md) · [Building](docs/building.md) · [Testing](docs/testing.md) · [Changelog](CHANGELOG.md) · [Media design](docs/media/DESIGN.md)
+[Getting started](docs/getting-started.md) · [Settings reference](docs/settings.md) · [Animated artwork](docs/animated-artwork.md) · [Frequency audio](docs/frequency-audio.md) · [Troubleshooting](docs/troubleshooting.md) · [Architecture](docs/architecture.md) · [Building](docs/building.md) · [Testing](docs/testing.md) · [Changelog](CHANGELOG.md) · [Media design](docs/media/DESIGN.md)
 
 ## Building from source
 
@@ -185,5 +219,12 @@ It bundles Inter, IBM Plex Sans, IBM Plex Mono and EB Garamond under the SIL Ope
 The album artwork in the Turntable examples and the animated-artwork recording belongs to the artists and their labels, and is shown only to demonstrate what Tonearm displays; see [NOTICE.md](NOTICE.md#media-in-this-repository). The sample tracks in every other image are invented. Apple Music, Spotify and other product names belong to their owners. Tonearm is not affiliated with or endorsed by any of them, or by the OBS Project.
 
 <br>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/brand/tonearm-by-vatari-inline-dark.svg">
+    <img src="docs/media/brand/tonearm-by-vatari-inline-light.svg" alt="Tonearm by Vatari" width="270">
+  </picture>
+</p>
 
 <p align="center"><sub>Created by <a href="https://carlosk.me">Carlos</a> · A Vatari project</sub></p>

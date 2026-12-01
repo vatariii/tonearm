@@ -373,7 +373,11 @@ gs_texture_t *MotionPlayer::prepare(const std::vector<DrawOp> &ops, const Rect &
 	// Apple artwork pixels, which became visibly soft when OBS scaled the card.
 	// Cap the GPU capture to avoid excessive bandwidth on slower computers;
 	// this is a *downscale-only* cap, never an artificial upscale.
-	const CropRect crop = coverCrop(static_cast<int>(vw), static_cast<int>(vh), box.w, box.h);
+	float focusY = 0.5f;
+	for (const DrawOp &op : ops)
+		if (op.kind == DrawOp::Kind::Video)
+			focusY = op.focusY;
+	const CropRect crop = coverCrop(static_cast<int>(vw), static_cast<int>(vh), box.w, box.h, focusY);
 	// A 2160-pixel GPU copy every frame is wasteful for a 200-400-pixel
 	// OBS overlay, even when the source video itself is 2160p. Preserve
 	// excellent detail by supersampling at 3x the displayed artwork size,

@@ -29,7 +29,7 @@ The sample tracks, artist names, album names and cover art shown by Tonearm are 
 
 ## Media in this repository
 
-Everything under `docs/media/` except `docs/media/artwork/` and the Turntable images listed below is rendered by Tonearm's own code from the invented sample tracks above, and is covered by the GPL like the rest of the project. The wordmark is set in EB Garamond (SIL OFL 1.1).
+Everything under `docs/media/` except `docs/media/artwork/` and the Turntable images listed below is rendered by Tonearm's own code from the invented sample tracks above, and is covered by the GPL like the rest of the project. The Tonearm logo in `docs/media/brand/` comes from Tonearm Brand Kit v1.0; its wordmark is Young Serif (SIL OFL 1.1), converted to outlines, so no font file is distributed with it.
 
 The clips in `docs/media/artwork/` are short screen recordings of Tonearm running in OBS Studio while Apple Music played. `compact`, `expanded`, `square`, `vertical`, `palettes` and `motion` in `docs/media/turntable/` are rendered by Tonearm's own code from covers and track information read from Apple Music. Together they show album artwork, including Apple Music motion artwork, for:
 

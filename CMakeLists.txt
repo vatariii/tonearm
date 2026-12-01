@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(tonearm VERSION 0.3.1 LANGUAGES C CXX)
+project(tonearm VERSION 0.4.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,7 +28,12 @@ add_library(tonearm_core STATIC
   src/core/layout.cpp
   src/core/raster.cpp
   src/core/turntable.cpp
+  src/core/shapes.cpp
+  src/core/layout_collection.cpp
+  src/core/raster_collection.cpp
+  src/core/spectrum.cpp
   src/core/scene.cpp
+  src/core/scene_collection.cpp
   src/core/compositor_cpu.cpp
   src/core/demo.cpp
   src/core/motion.cpp
@@ -78,6 +83,7 @@ if(TONEARM_BUILD_PLUGIN)
     src/obs/plugin-main.cpp
     src/obs/tonearm-source.cpp
     src/obs/settings.cpp
+    src/obs/audio-tap.cpp
     src/obs/gpu-compositor.cpp
     src/obs/raster-worker.cpp
     src/obs/media-service.cpp
@@ -123,10 +129,23 @@ if(TONEARM_BUILD_TESTS)
   add_executable(tonearm-tests tests/main.cpp tests/test_color.cpp tests/test_image.cpp tests/test_media.cpp
                                tests/test_layout.cpp tests/test_scene.cpp tests/test_raster.cpp
                                tests/test_text.cpp tests/test_motion.cpp tests/test_catalog_match.cpp
-                               tests/test_net_cache.cpp)
+                               tests/test_net_cache.cpp tests/test_spectrum.cpp tests/test_collection.cpp tests/test_marquee.cpp
+    tests/test_transition.cpp)
   target_link_libraries(tonearm-tests PRIVATE tonearm_media)
   target_compile_definitions(tonearm-tests PRIVATE TONEARM_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
   add_test(NAME tonearm-tests COMMAND tonearm-tests)
+  if(TARGET OBS::libobs AND NOT WIN32)
+    # Frequency audio tap lifecycle against a headless libobs (generated tone only).
+    add_executable(tonearm-audio-tap-smoke tests/obs-audio-tap-smoke.cpp src/obs/audio-tap.cpp)
+    target_include_directories(tonearm-audio-tap-smoke PRIVATE src)
+    target_link_libraries(tonearm-audio-tap-smoke PRIVATE tonearm_core OBS::libobs)
+    find_program(XVFB_RUN xvfb-run)
+    if(XVFB_RUN)
+      add_test(NAME tonearm-audio-tap-smoke COMMAND ${XVFB_RUN} -a $<TARGET_FILE:tonearm-audio-tap-smoke>)
+    else()
+      add_test(NAME tonearm-audio-tap-smoke COMMAND tonearm-audio-tap-smoke)
+    endif()
+  endif()
   if(WIN32)
     add_executable(tonearm-hls-cache-smoke tests/hls-cache-smoke.cpp src/obs/hls-cache.cpp src/obs/motion-index.cpp
                                            src/obs/http-client.cpp)

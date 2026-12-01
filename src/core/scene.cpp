@@ -3,6 +3,8 @@
 
 #include "motion.hpp"
 #include "animation.hpp"
+#include "raster_collection.hpp"
+#include "scene_internal.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +15,7 @@ using namespace tokens;
 
 namespace {
 
-enum Element { kSurface, kGlow, kArt, kTitle, kArtist, kAlbum, kSource, kProgress, kTimes };
+using namespace scene_detail;
 
 struct Choreography {
 	float outEnd;        // fraction of the transition when outgoing text is gone
@@ -37,6 +39,14 @@ Choreography choreographyFor(Composition c)
 		return {0.40f, 0.30f, {-10, 0}, {16, 0}, 1.0f, stagger * 1.4f};
 	case Composition::Turntable:
 		return {0.36f, 0.28f, {0, -4}, {0, 6}, 1.0f, stagger};
+	case Composition::Apex:
+		return {0.30f, 0.20f, {-8, 0}, {14, 0}, 1.0f, stagger * 0.8f};
+	case Composition::Halo:
+		return {0.38f, 0.30f, {0, -3}, {0, 5}, 0.94f, stagger * 1.2f};
+	case Composition::Frequency:
+		return {0.34f, 0.28f, {0, -4}, {0, 7}, 0.97f, stagger};
+	case Composition::Chromatic:
+		return {0.36f, 0.26f, {0, -5}, {0, 10}, 0.96f, stagger * 1.1f};
 	}
 	return {0.38f, 0.26f, {0, -6}, {0, 9}, 0.94f, stagger};
 }
@@ -69,6 +79,18 @@ uint64_t mixKey(const std::string &s, uint64_t a, uint64_t b)
 }
 
 } // namespace
+
+void translateOp(DrawOp &op, float dx, float dy)
+{
+	op.dst = op.dst.translated(dx, dy);
+	op.rect = op.rect.translated(dx, dy);
+	op.clipRect = op.clipRect.translated(dx, dy);
+	for (HalfPlane &h : op.cuts)
+		if (h.enabled)
+			h = translated(h, dx, dy);
+	op.center.x += dx;
+	op.center.y += dy;
+}
 
 Scene::Scene(const Style &style) : style_(style) {}
 
@@ -181,6 +203,8 @@ void Scene::update(double t, const SceneInput &in)
 		}
 	}
 
+	updateCollection(static_cast<float>(dt), in);
+
 	// Animated artwork: fades in over the still cover once the host has a frame for
 	// exactly the track on screen. A different track drops it at once (its still
 	// cover is underneath, so nothing flashes).
@@ -252,13 +276,18 @@ void Scene::provideLayers(uint64_t key, std::shared_ptr<LayerSet> set)
 	if (!set || key != desiredKey_)
 		return;
 	providedKey_ = key;
-	if (cur_.layers && appear_ > 0.001f) {
+	// A new canvas size (a layout or size change) swaps decks at once: the outgoing deck
+	// was laid out for the old canvas, so drawing it into the new one would show it cut
+	// off by the canvas edge as a hard rectangle until the crossfade ends.
+	const bool resized = cur_.layers && (cur_.layers->layout.width != set->layout.width || cur_.layers->layout.height != set->layout.height);
+	if (cur_.layers && appear_ > 0.001f && !resized) {
 		if (cur_.layers->identity == set->identity)
 			transitionKind_ = cur_.layers->artworkHash != set->artworkHash ? TransitionKind::Artwork : TransitionKind::Restyle;
 		else
 			transitionKind_ = TransitionKind::Track;
 		prev_ = cur_;
 		transitionStart_ = lastT_;
+		progressAtSwap_ = timelineKnown_ ? progressShown_ : 0.0f;
 	} else {
 		prev_ = {};
 		transitionStart_ = -1e9;
@@ -304,6 +333,8 @@ bool Scene::animating(double t) const
 	    (spin_ > 0 || std::fabs(armVelocity_) > 0.0005f || std::fabs(armTarget_ - armAngle_) > 0.0005f))
 		return true;
 	if (std::fabs(appear_ - (targetVisible_ ? 1.0f : 0.0f)) > 0.001f)
+		return true;
+	if (style_.composition == Composition::Frequency && (spectrumActive_ || !meter_.resting()))
 		return true;
 	(void)t;
 	return false;
@@ -401,7 +432,11 @@ void Scene::emitVideo(std::vector<DrawOp> &out, const LayerSet &set, float opaci
 	op.clipRect = transform(m.clip);
 	op.clipRadius = m.clipRadius * gScale_;
 	op.featherEdge = m.featherEdge;
+	op.focusY = m.focusY;
 	op.feather = m.feather * scale * gScale_;
+	for (int i = 0; i < 2; ++i)
+		if (m.cuts[i].enabled)
+			op.cuts[i] = screenPlane(m.cuts[i], {m.box.cx(), m.box.cy()}, scale, shift);
 	op.opacity = std::clamp(opacity * gOpacity_, 0.0f, 1.0f);
 	out.push_back(std::move(op));
 }
@@ -413,6 +448,26 @@ Rect Scene::transform(const Rect &r) const
 	const Rect &card = cur_.layers->layout.card;
 	const float cx = card.cx(), cy = card.cy();
 	return {cx + (r.x - cx) * gScale_, cy + (r.y - cy) * gScale_ + gDy_, r.w * gScale_, r.h * gScale_};
+}
+
+HalfPlane Scene::screenPlane(const HalfPlane &h, Vec2 center, float scale, Vec2 shift) const
+{
+	if (!h.enabled)
+		return h;
+	// A point maps as p' = c + (p - c) * s + d; the plane keeps its normal and
+	// c' = s * (n.c + h.c) - n.(c + d), which keeps distances in screen pixels.
+	auto map = [](const HalfPlane &in, Vec2 c, float s, Vec2 d) {
+		HalfPlane o = in;
+		const float nc = in.nx * c.x + in.ny * c.y;
+		o.c = s * (nc + in.c) - (nc + in.nx * d.x + in.ny * d.y);
+		return o;
+	};
+	HalfPlane out = map(h, center, scale, shift);
+	if (cur_.layers) {
+		const Rect &card = cur_.layers->layout.card;
+		out = map(out, {card.cx(), card.cy()}, gScale_, {0, gDy_});
+	}
+	return out;
 }
 
 void Scene::emitImage(std::vector<DrawOp> &out, const LayerImage &li, float opacity, Vec2 shift, float scale) const
@@ -442,32 +497,91 @@ void Scene::emitText(std::vector<DrawOp> &out, const LayerImage &li, double t, c
 		emitImage(out, li, opacity, shift);
 		return;
 	}
+	// A title wider than its line reads through once, start to end, then resets:
+	//   rest at the start (marqueePause), move at marqueeSpeed logical px/s until the
+	//   last letter (with its italic overhang) meets the line's end, rest there
+	//   (marqueeEndHold), fade out, fade back in at the start.
+	// Only one copy is ever on screen, so the tail of one pass never sits beside the
+	// head of the next as if it were a second title. Edges fade only on the side where
+	// text actually runs past the line; a fully visible start or end stays crisp.
 	const float u = deck.layers->layout.unit;
 	const float speed = std::max(4.0f, style_.marqueeSpeed) * u;
-	const float gap = std::max(40.0f * u, li.box.w * 0.22f);
-	const float distance = li.naturalWidth + gap;
-	const double pause = std::max(0.0f, style_.marqueePause);
-	const double period = pause + distance / speed;
 	const double start = deck.shownAt + duration(durTrack);
-	const double local = t > start ? std::fmod(t - start, period) : 0.0;
-	const float offset = local < pause ? 0.0f : static_cast<float>((local - pause) * speed);
-	const float fadeW = 14.0f * u;
+	const float fadeW = std::max(6.0f, std::min(14.0f * u, li.emPx * 0.6f));
+	const float travel = std::max(0.0f, li.naturalWidth + li.overhang - li.box.w);
+	float offset = 0.0f, alpha = 1.0f;
 
-	for (int copy = 0; copy < 2; ++copy) {
-		if (copy == 1 && offset <= 0)
-			break;
-		DrawOp op;
-		op.image = li.image;
-		op.imageId = li.id;
-		const float dx = -offset + (copy == 1 ? distance : 0.0f);
-		op.dst = transform(li.dst.translated(dx + shift.x, shift.y));
-		op.opacity = std::clamp(opacity * gOpacity_, 0.0f, 1.0f);
-		op.clip = true;
-		op.clipRect = transform(Rect{li.box.x + shift.x, li.dst.y + shift.y, li.box.w, li.dst.h});
-		op.fadeLeft = std::min(1.0f, offset / fadeW) * fadeW * gScale_;
-		op.fadeRight = fadeW * gScale_;
-		out.push_back(std::move(op));
+	if (style_.marqueeLoop) {
+		// Comparison mode: a continuous loop with a gap of about 1.5 em between copies.
+		const float gap = std::max(24.0f * u, li.emPx * 1.5f);
+		const float distance = li.naturalWidth + li.overhang + gap;
+		const double pause = std::max(0.0f, style_.marqueePause);
+		const double period = pause + distance / speed;
+		const double local = t > start ? std::fmod(t - start, period) : 0.0;
+		offset = local < pause ? 0.0f : static_cast<float>((local - pause) * speed);
+		for (int copy = 0; copy < 2; ++copy) {
+			if (copy == 1 && offset <= 0)
+				break;
+			DrawOp op;
+			op.image = li.image;
+			op.imageId = li.id;
+			const float dx = -offset + (copy == 1 ? distance : 0.0f);
+			op.dst = transform(li.dst.translated(dx + shift.x, shift.y));
+			op.opacity = std::clamp(opacity * gOpacity_, 0.0f, 1.0f);
+			op.clip = true;
+			op.clipRect = transform(Rect{li.box.x + shift.x, li.dst.y + shift.y, li.box.w, li.dst.h});
+			op.fadeLeft = std::min(1.0f, offset / fadeW) * fadeW * gScale_;
+			op.fadeRight = fadeW * gScale_;
+			out.push_back(std::move(op));
+		}
+		return;
 	}
+
+	const double hold0 = std::max(0.3f, style_.marqueePause), hold1 = std::max(0.3f, style_.marqueeEndHold);
+	const double move = travel / speed;
+	constexpr double fadeOut = 0.28, fadeIn = 0.36;
+	const double period = hold0 + move + hold1 + fadeOut;
+	if (t > start) {
+		const double since = t - start;
+		const double local = std::fmod(since, period);
+		if (local < hold0) {
+			offset = 0.0f;
+			if (since >= period) // returning from a reset: ease back in at the start
+				alpha = easing::standard(static_cast<float>(std::clamp(local / fadeIn, 0.0, 1.0)));
+		} else if (local < hold0 + move) {
+			// Ease into and out of the movement over its first and last ~0.4 s so the
+			// title neither lurches off nor stops dead; the rest is constant speed.
+			const double x = local - hold0;
+			const double ramp = std::min(0.4, move * 0.25);
+			const double total = speed * (move - ramp); // length of the eased path
+			double d;
+			if (x < ramp)
+				d = speed * x * x / (2.0 * ramp);
+			else if (x > move - ramp)
+				d = total - speed * (move - x) * (move - x) / (2.0 * ramp);
+			else
+				d = speed * ramp * 0.5 + speed * (x - ramp);
+			// Rescale so the eased path still lands exactly on `travel`.
+			offset = static_cast<float>(std::clamp(total > 0 ? d * travel / total : 0.0, 0.0, static_cast<double>(travel)));
+		} else if (local < hold0 + move + hold1) {
+			offset = travel;
+		} else {
+			offset = travel;
+			alpha = 1.0f - easing::standard(static_cast<float>(std::clamp((local - hold0 - move - hold1) / fadeOut, 0.0, 1.0)));
+		}
+	}
+	DrawOp op;
+	op.image = li.image;
+	op.imageId = li.id;
+	op.dst = transform(li.dst.translated(-offset + shift.x, shift.y));
+	op.opacity = std::clamp(opacity * alpha * gOpacity_, 0.0f, 1.0f);
+	op.clip = true;
+	// The clip keeps the line's own box; vertically it spans the baked image so
+	// accents and descenders are never cut.
+	op.clipRect = transform(Rect{li.box.x + shift.x, li.dst.y + shift.y, li.box.w, li.dst.h});
+	op.fadeLeft = std::min(fadeW, offset) * gScale_;
+	op.fadeRight = std::min(fadeW, travel - offset) * gScale_;
+	out.push_back(std::move(op));
 }
 
 void Scene::buildFrame(double t, std::vector<DrawOp> &out)
@@ -475,6 +589,10 @@ void Scene::buildFrame(double t, std::vector<DrawOp> &out)
 	out.clear();
 	if (!cur_.layers || appear_ <= 0.001f)
 		return;
+	if (isCollection(style_.composition)) {
+		buildCollectionFrame(t, out);
+		return;
+	}
 
 	const LayerSet &C = *cur_.layers;
 	const LayerSet *P = prev_.layers.get();
@@ -486,9 +604,11 @@ void Scene::buildFrame(double t, std::vector<DrawOp> &out)
 	const float dimText = 1.0f - 0.28f * dim_;
 	const Choreography ch = choreographyFor(style_.composition);
 
-	// Surfaces
+	// Surfaces. The outgoing card stays opaque underneath only where the incoming one
+	// covers exactly the same shape; otherwise it fades out, so none of its edge is left
+	// behind to vanish at the end of the transition.
 	if (P)
-		emitImage(out, P->surface, 1.0f, {});
+		emitImage(out, P->surface, sameSurfaceGeometry(P->layout, C.layout) ? 1.0f : 1.0f - easing::inOut(p), {});
 	emitImage(out, C.surface, P ? elementOpacityIn(kSurface, p) : 1.0f, {});
 
 	// Neon edge glow

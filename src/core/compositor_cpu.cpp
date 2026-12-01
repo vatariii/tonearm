@@ -2,6 +2,7 @@
 #include "compositor_cpu.hpp"
 
 #include "motion.hpp"
+#include "shapes.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -95,13 +96,46 @@ static void drawImageOp(Image &target, const DrawOp &op)
 			}
 		}
 	}
+	if (op.cuts[0].enabled || op.cuts[1].enabled)
+		maskHalfPlanes(scaled, {static_cast<float>(ox), static_cast<float>(oy)}, op.cuts, 2);
 	composite(target, scaled, ox, oy, op.opacity);
+}
+
+// Mirrors the shader's soft falloff (used for skewed or gradient rects and arcs).
+static float softCoverage(float d, float softness)
+{
+	if (softness <= 0)
+		return std::clamp(0.5f - d, 0.0f, 1.0f);
+	const float t = std::clamp((d + softness * 0.5f) / (softness * 1.5f), 0.0f, 1.0f);
+	const float a = 1.0f - t;
+	return a * a * (3.0f - 2.0f * a);
+}
+
+static void drawShapedRectOp(Image &target, const DrawOp &op)
+{
+	const Rect &r = op.rect;
+	const float grow = op.softness > 0 ? op.softness * 2.0f : 1.0f;
+	const float reach = std::fabs(op.skew) * r.h * 0.5f;
+	const Rect bounds{r.x - grow - reach, r.y - grow, r.w + (grow + reach) * 2, r.h + grow * 2};
+	const float radius = std::min(op.radius, std::min(r.w, r.h) * 0.5f);
+	const Paint paint = op.gradient ? Paint::linear({0, r.y}, {0, r.bottom()}, {{0, op.color2}, {1, op.color}}) : Paint::solid(op.color);
+	fillCoverage(target, bounds, paint,
+		     [&](float x, float y) { return softCoverage(skewedRoundRectDistance(r, radius, op.skew, x, y), op.softness); });
+}
+
+static void drawArcOp(Image &target, const DrawOp &op)
+{
+	fillArc(target, op.center.x, op.center.y, op.arcRadius, op.arcThickness, op.arcStart, op.arcSweep, op.color, op.softness);
 }
 
 static void drawRoundRectOp(Image &target, const DrawOp &op)
 {
 	if (op.color.a <= 0 || op.rect.empty())
 		return;
+	if (op.skew != 0.0f || op.gradient) {
+		drawShapedRectOp(target, op);
+		return;
+	}
 	if (op.softness <= 0) {
 		fillRoundRect(target, op.rect, op.radius, Paint::solid(op.color));
 		return;
@@ -137,6 +171,7 @@ float videoCoverage(const DrawOp &op, float px, float py)
 		const float t = std::clamp(d / op.feather, 0.0f, 1.0f);
 		a *= t * t * (3 - 2 * t);
 	}
+	a *= std::min(halfPlaneCoverage(op.cuts[0], px, py), halfPlaneCoverage(op.cuts[1], px, py));
 	return a;
 }
 
@@ -144,7 +179,7 @@ static void drawVideoOp(Image &target, const DrawOp &op, const Image &frame)
 {
 	if (frame.empty() || op.opacity <= 0 || op.dst.empty())
 		return;
-	const CropRect crop = coverCrop(frame.width(), frame.height(), op.dst.w, op.dst.h);
+	const CropRect crop = coverCrop(frame.width(), frame.height(), op.dst.w, op.dst.h, op.focusY);
 	const int x0 = std::max(0, static_cast<int>(std::floor(op.dst.x)));
 	const int y0 = std::max(0, static_cast<int>(std::floor(op.dst.y)));
 	const int x1 = std::min(target.width(), static_cast<int>(std::ceil(op.dst.right())));
@@ -181,6 +216,8 @@ void executeOnCpu(Image &target, const std::vector<DrawOp> &ops, const Image *vi
 		} else if (op.kind == DrawOp::Kind::Video) {
 			if (video)
 				drawVideoOp(target, op, *video);
+		} else if (op.kind == DrawOp::Kind::Arc) {
+			drawArcOp(target, op);
 		} else {
 			drawRoundRectOp(target, op);
 		}

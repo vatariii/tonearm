@@ -63,7 +63,7 @@ struct MotionQuery {
 struct CropRect {
 	float x = 0, y = 0, w = 0, h = 0;
 };
-CropRect coverCrop(int frameW, int frameH, float dstW, float dstH);
+CropRect coverCrop(int frameW, int frameH, float dstW, float dstH, float focusY = 0.5f);
 
 // The shape that suits an artwork box best, given the user's preference.
 MotionShape preferredShape(MotionOrientation o, float artWidth, float artHeight);

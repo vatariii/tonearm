@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -51,6 +52,26 @@ std::wstring widen(const std::string &s)
 	const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
 	std::wstring w(static_cast<size_t>(n), L'\0');
 	MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
+	return w;
+}
+
+// The en-us (or first) string of a localized name list.
+std::wstring firstName(IDWriteLocalizedStrings *names)
+{
+	if (!names || names->GetCount() == 0)
+		return {};
+	UINT32 idx = 0;
+	BOOL exists = FALSE;
+	names->FindLocaleName(L"en-us", &idx, &exists);
+	if (!exists)
+		idx = 0;
+	UINT32 len = 0;
+	if (FAILED(names->GetStringLength(idx, &len)))
+		return {};
+	std::wstring w(len + 1, L'\0');
+	if (FAILED(names->GetString(idx, w.data(), len + 1)))
+		return {};
+	w.resize(len);
 	return w;
 }
 
@@ -223,8 +244,66 @@ public:
 	}
 
 private:
+	// DirectWrite groups faces by their weight-stretch-style family name. A font whose
+	// style name is not a plain weight or style ends up under a longer family: the
+	// bundled EB Garamond ("12 Regular") is listed as "EB Garamond 12", so asking for
+	// "EB Garamond" silently fell back to the system sans. Resolve a requested name to
+	// the family DirectWrite actually uses: as listed, by typographic family name, or
+	// as the first family named "<request> ...".
+	std::wstring resolveFamily(const std::wstring &want)
+	{
+		if (want.empty() || !collection_)
+			return want;
+		if (auto it = familyCache_.find(want); it != familyCache_.end())
+			return it->second;
+		std::wstring out = want;
+		UINT32 index = 0;
+		BOOL exists = FALSE;
+		if (SUCCEEDED(collection_->FindFamilyName(want.c_str(), &index, &exists)) && !exists) {
+			bool found = false;
+			Com<IDWriteFontSet> set;
+			if (SUCCEEDED(collection_->GetFontSet(set.put())) && set) {
+				// Property ids by value, so older Windows SDK headers (which call
+				// these FAMILY_NAME and PREFERRED_FAMILY_NAME) build too.
+				const auto wwsFamily = static_cast<DWRITE_FONT_PROPERTY_ID>(1);
+				const auto typographicFamily = static_cast<DWRITE_FONT_PROPERTY_ID>(2);
+				const DWRITE_FONT_PROPERTY prop{typographicFamily, want.c_str(), nullptr};
+				Com<IDWriteFontSet> matches;
+				if (SUCCEEDED(set->GetMatchingFonts(&prop, 1, matches.put())) && matches && matches->GetFontCount() > 0) {
+					BOOL has = FALSE;
+					Com<IDWriteLocalizedStrings> names;
+					if (SUCCEEDED(matches->GetPropertyValues(0, wwsFamily, &has, names.put())) && has) {
+						const std::wstring name = firstName(names.get());
+						if (!name.empty()) {
+							out = name;
+							found = true;
+						}
+					}
+				}
+			}
+			if (!found) {
+				const std::wstring prefix = want + L" ";
+				const UINT32 n = collection_->GetFontFamilyCount();
+				for (UINT32 i = 0; i < n && !found; ++i) {
+					Com<IDWriteFontFamily1> fam;
+					Com<IDWriteLocalizedStrings> names;
+					if (FAILED(collection_->GetFontFamily(i, fam.put())) || FAILED(fam->GetFamilyNames(names.put())))
+						continue;
+					const std::wstring name = firstName(names.get());
+					if (name.compare(0, prefix.size(), prefix) == 0) {
+						out = name;
+						found = true;
+					}
+				}
+			}
+		}
+		familyCache_[want] = out;
+		return out;
+	}
+
 	bool rebuildCollection()
 	{
+		familyCache_.clear();
 		if (!factory_)
 			return false;
 		Com<IDWriteFontSetBuilder1> builder;
@@ -270,7 +349,7 @@ private:
 			}
 		}
 
-		const std::wstring family = widen(font.family);
+		const std::wstring family = resolveFamily(widen(font.family));
 		Com<IDWriteTextFormat> format;
 		if (FAILED(factory_->CreateTextFormat(family.c_str(), collection_.get(),
 						      static_cast<DWRITE_FONT_WEIGHT>(std::clamp(font.weight, 100, 900)),
@@ -331,6 +410,7 @@ private:
 	Com<IWICImagingFactory> wic_;
 	Com<IDWriteFontCollection1> collection_;
 	std::vector<std::wstring> files_;
+	std::map<std::wstring, std::wstring> familyCache_;
 	bool comInitialized_ = false;
 };
 

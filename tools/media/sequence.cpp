@@ -9,6 +9,7 @@
 // Script (one command per line, '#' starts a comment):
 //   preset <id>            layout <id>          scale <f>       margin <px>
 //   fps <n>                size <w>x<h>         reduced-motion
+//   audio none|silence|synth|sine:<hz>          Frequency input (generated in memory)
 //   at <t> track <n> <pos> [paused] [noart]     set the media at time t
 //   at <t> style <preset> <layout>              switch preset/layout at time t
 //   record <t0> <t1> <outdir>                   write frames for t0 <= t < t1
@@ -17,6 +18,7 @@
 #include "core/scene.hpp"
 #include "media/provider.hpp"
 #include "../tonearm-render/png.hpp"
+#include "../tonearm-render/audio_sim.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -46,6 +48,7 @@ struct Script {
 	float scale = 1.0f;
 	int margin = 40, fps = 30, width = 0, height = 0;
 	bool reduced = false;
+	std::string audio = "none";
 	std::vector<Event> events;
 	double t0 = 0, t1 = 0;
 	std::string outdir = "frames";
@@ -73,6 +76,8 @@ Script parse(const std::string &path)
 			ls >> s.margin;
 		else if (k == "fps")
 			ls >> s.fps;
+		else if (k == "audio")
+			ls >> s.audio;
 		else if (k == "reduced-motion")
 			s.reduced = true;
 		else if (k == "size") {
@@ -160,6 +165,8 @@ int main(int argc, char **argv)
 	const double dt = 1.0 / std::max(1, s.fps);
 	size_t next = 0;
 	int frame = 0;
+	AudioSim audio;
+	audio.kind = s.audio;
 	for (int i = 0;; ++i) {
 		const double t = i * dt;
 		if (t >= s.t1 - 1e-9)
@@ -179,6 +186,8 @@ int main(int argc, char **argv)
 		in.provider = snap->state;
 		in.session = snap->sessions.empty() ? nullptr : &snap->sessions[0];
 		in.now = at(t);
+		audio.advance(t);
+		in.spectrum = audio.frame;
 		scene.update(t, in);
 		if (auto req = scene.layerRequest()) {
 			scene.provideLayers(req->key, rasterizeLayers(req->style, req->content, *text));
@@ -193,11 +202,8 @@ int main(int argc, char **argv)
 		Image img(canvasW + margin * 2, canvasH + margin * 2);
 		const float ox = static_cast<float>(margin + (canvasW - style.width) / 2);
 		const float oy = static_cast<float>(margin + (canvasH - style.height) / 2);
-		for (auto &op : ops) {
-			op.dst = op.dst.translated(ox, oy);
-			op.rect = op.rect.translated(ox, oy);
-			op.clipRect = op.clipRect.translated(ox, oy);
-		}
+		for (auto &op : ops)
+			translateOp(op, ox, oy);
 		executeOnCpu(img, ops);
 		char name[64];
 		std::snprintf(name, sizeof name, "/f%05d.png", frame++);

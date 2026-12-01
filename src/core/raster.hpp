@@ -5,6 +5,7 @@
 #include "image.hpp"
 #include "layout.hpp"
 #include "media.hpp"
+#include "shapes.hpp"
 #include "style.hpp"
 #include "text.hpp"
 
@@ -24,6 +25,8 @@ struct LayerImage {
 	Rect box;            // the logical element box (text line box, art rect)
 	bool overflow = false; // text wider than its box: scroll it
 	float naturalWidth = 0;
+	float emPx = 0;        // text: font size, for marquee spacing
+	float overhang = 0;    // text: ink past the advance width at the line end (italics)
 
 	bool valid() const { return image && !image->empty(); }
 };
@@ -58,6 +61,9 @@ struct LayerSet {
 	LayerImage record;     // Turntable only: color-matched pressing, rotated on the GPU (never artwork)
 	LayerImage sheen;      // Turntable only: fixed studio light over the turning record
 	LayerImage arm;        // Turntable only: tonearm assembly, rotated about its bearing
+	LayerImage seam;       // Apex only: the luminous seam along the cover's slanted edge
+	LayerImage sleeves[2]; // Chromatic only: palette sleeves behind the cover (rotation baked in)
+	Color meterLow, meterHigh, meterPeak, meterRest; // Frequency bar colors (straight alpha)
 
 	// Animated artwork: where a video frame goes and how it is masked, plus the parts
 	// of the still artwork that must stay on top of it (scrim, edge stroke).
@@ -69,6 +75,8 @@ struct LayerSet {
 		float clipRadius = 0;
 		int featherEdge = 0;   // 0 none, 1 right edge, 2 bottom edge (Editorial hand-off)
 		float feather = 0;     // feather width in px
+		float focusY = 0.5f;   // vertical anchor of the cover crop (matches the still)
+		HalfPlane cuts[2];     // slanted edges (Apex)
 	} videoMask;
 	LayerImage artOverlay;
 	LayerImage title, artist, album, source;
@@ -88,6 +96,10 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &style, const DisplayConte
 TimeLayers rasterizeTimes(const Style &style, const LayerSet &set, int elapsedSec, int remainingSec, TextEngine &text);
 
 std::string formatTime(int seconds, bool negative);
+
+// A soft, enlarged bleed of the cover's own light filling `w` x `h` (square layouts
+// that show the whole cover on top of it).
+Image coverBleed(const DisplayContent &c, const Palette &pal, int w, int h);
 
 // Procedural artwork used when a track has none. Deterministic per seed.
 Image fallbackArtwork(int size, uint64_t seed, const Palette &pal);

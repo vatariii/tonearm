@@ -4,9 +4,12 @@
 #include "core/compositor_cpu.hpp"
 #include "core/demo.hpp"
 #include "core/scene.hpp"
+#include "core/spectrum.hpp"
+#include "audio_sim.hpp"
 #include "media/provider.hpp"
 #include "png.hpp"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -41,6 +44,13 @@ struct Args {
 	bool reduced = false;
 	int width = 0, height = 0;
 	std::string tracks; // manifest of real tracks (see loadManifest)
+	int variant = 0;
+	std::string audio = "none"; // none | silence | synth | sine:<hz> | path to a .wav file
+	std::string fixture;        // generated cover with a difficult palette
+	bool unknownDuration = false;
+	bool marqueeLoop = false;
+	double frameFrom = 0.8;
+	std::string titleFont; // design studies: "Family:weight[:size[:tracking]]"
 };
 
 Args parse(int argc, char **argv)
@@ -85,6 +95,20 @@ Args parse(int argc, char **argv)
 			a.noArt = true;
 		else if (k == "--reduced-motion")
 			a.reduced = true;
+		else if (k == "--variant")
+			a.variant = std::atoi(next().c_str());
+		else if (k == "--audio")
+			a.audio = next();
+		else if (k == "--fixture")
+			a.fixture = next();
+		else if (k == "--unknown-duration")
+			a.unknownDuration = true;
+		else if (k == "--title-font")
+			a.titleFont = next();
+		else if (k == "--marquee")
+			a.marqueeLoop = next() == "loop";
+		else if (k == "--from")
+			a.frameFrom = std::atof(next().c_str());
 		else if (k == "--size") {
 			const std::string v = next();
 			std::sscanf(v.c_str(), "%dx%d", &a.width, &a.height);
@@ -166,6 +190,7 @@ class ManifestProvider final : public MediaProvider {
 public:
 	std::vector<ManifestTrack> tracks;
 	Clock::time_point now{};
+	bool unknownDuration = false;
 	void start() override {}
 	void stop() override {}
 	void set(int index, PlaybackStatus status, double positionSec, bool withArtwork)
@@ -178,8 +203,8 @@ public:
 		s.track = t.info;
 		if (!withArtwork)
 			s.track.artwork.reset();
-		s.timeline.known = true;
-		s.timeline.durationSec = t.duration;
+		s.timeline.known = !unknownDuration;
+		s.timeline.durationSec = unknownDuration ? 0 : t.duration;
 		s.timeline.positionSec = positionSec;
 		s.timeline.sampledAt = now;
 		MediaSnapshot snap;
@@ -190,6 +215,86 @@ public:
 	}
 };
 
+// Reads 16-bit PCM or 32-bit float WAV files, mixed to mono.
+bool readWav(const std::string &path, std::vector<float> &out, float &rate)
+{
+	std::ifstream f(path, std::ios::binary);
+	if (!f)
+		return false;
+	char riff[12];
+	f.read(riff, 12);
+	if (std::strncmp(riff, "RIFF", 4) != 0 || std::strncmp(riff + 8, "WAVE", 4) != 0)
+		return false;
+	int channels = 0, bits = 0, format = 0;
+	while (f) {
+		char id[4];
+		uint32_t size = 0;
+		f.read(id, 4);
+		f.read(reinterpret_cast<char *>(&size), 4);
+		if (!f)
+			break;
+		if (std::strncmp(id, "fmt ", 4) == 0) {
+			std::vector<char> b(size);
+			f.read(b.data(), size);
+			format = *reinterpret_cast<uint16_t *>(&b[0]);
+			channels = *reinterpret_cast<uint16_t *>(&b[2]);
+			rate = static_cast<float>(*reinterpret_cast<uint32_t *>(&b[4]));
+			bits = *reinterpret_cast<uint16_t *>(&b[14]);
+		} else if (std::strncmp(id, "data", 4) == 0 && channels > 0) {
+			std::vector<char> b(size);
+			f.read(b.data(), size);
+			const int bytes = bits / 8;
+			const size_t frames = size / (bytes * channels);
+			out.resize(frames);
+			for (size_t i = 0; i < frames; ++i) {
+				float v = 0;
+				for (int c = 0; c < channels; ++c) {
+					const char *q = &b[(i * channels + c) * bytes];
+					if (format == 3 && bits == 32)
+						v += *reinterpret_cast<const float *>(q);
+					else if (bits == 16)
+						v += *reinterpret_cast<const int16_t *>(q) / 32768.0f;
+				}
+				out[i] = v / channels;
+			}
+			return !out.empty();
+		} else {
+			f.seekg(size + (size & 1), std::ios::cur);
+		}
+	}
+	return false;
+}
+
+// Generated covers with palettes that stress accent and contrast choices.
+std::shared_ptr<Image> fixtureCover(const std::string &name)
+{
+	const int n = 512;
+	auto img = std::make_shared<Image>(n, n);
+	const float N = static_cast<float>(n);
+	auto lin = [&](const char *a, const char *b) {
+		fillRoundRect(*img, {0, 0, N, N}, 0, Paint::linear({0, 0}, {N, N}, {{0, Color::hex(a)}, {1, Color::hex(b)}}));
+	};
+	if (name == "white") {
+		lin("#ffffff", "#ecebe7");
+		fillRoundRect(*img, {N * 0.3f, N * 0.3f, N * 0.4f, N * 0.4f}, N * 0.2f, Paint::solid(Color::hex("#d9d8d2")));
+	} else if (name == "black") {
+		lin("#0a0a0a", "#000000");
+		fillRoundRect(*img, {N * 0.25f, N * 0.46f, N * 0.5f, N * 0.02f}, 0, Paint::solid(Color::hex("#2a2a2a")));
+	} else if (name == "gray") {
+		lin("#9a9a9a", "#4a4a4a");
+		fillRoundRect(*img, {N * 0.2f, N * 0.2f, N * 0.6f, N * 0.6f}, N * 0.3f, Paint::solid(Color::hex("#cfcfcf")));
+	} else if (name == "saturated") {
+		lin("#ff0044", "#ffdd00");
+		fillRoundRect(*img, {N * 0.35f, N * 0.1f, N * 0.3f, N * 0.8f}, 0, Paint::solid(Color::hex("#0033ff")));
+	} else if (name == "muddy") {
+		lin("#6b5d43", "#3e3a2b");
+		fillRoundRect(*img, {N * 0.1f, N * 0.55f, N * 0.8f, N * 0.3f}, N * 0.05f, Paint::solid(Color::hex("#57503a")));
+	} else {
+		return nullptr;
+	}
+	return img;
+}
+
 struct Harness {
 	Style style;
 	Scene scene;
@@ -198,6 +303,8 @@ struct Harness {
 	std::unique_ptr<TextEngine> text;
 	Clock::time_point base = Clock::now();
 	bool noArt = false;
+	bool unknownDuration = false;
+	AudioSim audio;
 
 	explicit Harness(const Style &s) : style(s), scene(s), provider(0), text(createTextEngine()) { loadFonts(*text); }
 
@@ -220,6 +327,8 @@ struct Harness {
 		in.provider = snap->state;
 		in.session = snap->sessions.empty() ? nullptr : &snap->sessions[0];
 		in.now = base + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(t));
+		audio.advance(t);
+		in.spectrum = audio.frame;
 		scene.update(t, in);
 		if (auto req = scene.layerRequest()) {
 			scene.provideLayers(req->key, rasterizeLayers(req->style, req->content, *text));
@@ -235,11 +344,8 @@ struct Harness {
 		scene.buildFrame(t, ops);
 		const int W = style.width + margin * 2, H = style.height + margin * 2;
 		Image img = bg == "none" ? Image(W, H) : stage(W, H, 1);
-		for (auto &op : ops) {
-			op.dst = op.dst.translated(static_cast<float>(margin), static_cast<float>(margin));
-			op.rect = op.rect.translated(static_cast<float>(margin), static_cast<float>(margin));
-			op.clipRect = op.clipRect.translated(static_cast<float>(margin), static_cast<float>(margin));
-		}
+		for (auto &op : ops)
+			translateOp(op, static_cast<float>(margin), static_cast<float>(margin));
 		executeOnCpu(img, ops);
 		return img;
 	}
@@ -267,10 +373,56 @@ int main(int argc, char **argv)
 	style.width = static_cast<int>(std::lround(style.width * a.scale));
 	style.height = static_cast<int>(std::lround(style.height * a.scale));
 	style.reducedMotion = a.reduced;
+	style.variant = a.variant;
+	style.marqueeLoop = a.marqueeLoop;
+	if (!a.titleFont.empty()) {
+		std::stringstream ss(a.titleFont);
+		std::string fam, wt, sz, tr;
+		std::getline(ss, fam, ':');
+		std::getline(ss, wt, ':');
+		std::getline(ss, sz, ':');
+		std::getline(ss, tr, ':');
+		style.titleFont.family = fam;
+		if (!wt.empty())
+			style.titleFont.weight = std::atoi(wt.c_str());
+		if (!sz.empty())
+			style.titleFont.sizePx = static_cast<float>(std::atof(sz.c_str()));
+		if (!tr.empty())
+			style.titleFont.trackingEm = static_cast<float>(std::atof(tr.c_str()));
+	}
 	const int margin = static_cast<int>(std::lround(a.margin * a.scale));
 
 	Harness h(style);
 	h.noArt = a.noArt;
+	h.unknownDuration = a.unknownDuration;
+	h.real.unknownDuration = a.unknownDuration;
+	h.audio.kind = a.audio;
+	if (a.audio != "none" && a.audio != "silence" && a.audio != "synth" && a.audio.rfind("sine:", 0) != 0) {
+		if (!readWav(a.audio, h.audio.wav, h.audio.wavRate)) {
+			std::fprintf(stderr, "cannot read %s (16-bit PCM or float WAV)\n", a.audio.c_str());
+			return 1;
+		}
+		h.audio.kind = "wav";
+	}
+	if (!a.fixture.empty()) {
+		ManifestTrack t;
+		t.info.title = "Paper Lanterns in the Rain";
+		t.info.artist = "The Quiet Fixture";
+		t.info.album = "Palette Tests";
+		t.info.albumArtist = t.info.artist;
+		t.info.artwork = fixtureCover(a.fixture);
+		t.info.artworkHash = std::hash<std::string>{}(a.fixture);
+		t.duration = 214;
+		if (!t.info.artwork) {
+			std::fprintf(stderr, "unknown fixture %s (white|black|gray|saturated|muddy)\n", a.fixture.c_str());
+			return 1;
+		}
+		h.real.tracks.push_back(t);
+		ManifestTrack t2 = t;
+		t2.info.title = "Second Fixture Track";
+		t2.info.artworkHash ^= 1;
+		h.real.tracks.push_back(t2);
+	}
 	if (!a.tracks.empty()) {
 		h.real.tracks = loadManifest(a.tracks);
 		if (h.real.tracks.empty()) {
@@ -315,13 +467,35 @@ int main(int argc, char **argv)
 		return 0;
 	}
 
+	if (a.mode == "seek" || a.mode == "record") {
+		// seek: plays from --pos, jumps back to 20 s at 1.0 s. record: just plays.
+		std::filesystem::create_directories(a.outdir);
+		h.setTrack(a.track, statusFrom(a.status), a.pos, 0);
+		int frame = 0;
+		bool jumped = false;
+		for (double t = 0; t <= a.seconds + 1e-9; t += dt) {
+			if (a.mode == "seek" && !jumped && t >= 1.0) {
+				h.setTrack(a.track, PlaybackStatus::Playing, 20, t);
+				jumped = true;
+			}
+			h.step(t);
+			if (t >= 0.6) {
+				char name[64];
+				std::snprintf(name, sizeof name, "/f%04d.png", frame++);
+				writePng(h.frame(t, margin, a.bg), a.outdir + name);
+			}
+		}
+		std::printf("%d frames\n", frame);
+		return 0;
+	}
+
 	if (a.mode == "marquee") {
 		std::filesystem::create_directories(a.outdir);
-		h.setTrack(3, PlaybackStatus::Playing, a.pos, 0);
+		h.setTrack(a.tracks.empty() && a.fixture.empty() ? 3 : a.track, PlaybackStatus::Playing, a.pos, 0);
 		int frame = 0;
 		for (double t = 0; t <= a.seconds + 1e-9; t += dt) {
 			h.step(t);
-			if (t >= 0.8) {
+			if (t >= a.frameFrom) {
 				char name[64];
 				std::snprintf(name, sizeof name, "/f%04d.png", frame++);
 				writePng(h.frame(t, margin, a.bg), a.outdir + name);
@@ -356,8 +530,9 @@ int main(int argc, char **argv)
 		return 0;
 	}
 
-	std::fprintf(stderr, "usage: tonearm-render still|transition|marquee|pause [--preset glass|minimal|neon|editorial] "
+	std::fprintf(stderr, "usage: tonearm-render still|transition|marquee|pause|seek|record [--preset glass|minimal|neon|editorial|turntable|apex|halo|frequency|chromatic] "
 			     "[--layout compact|expanded|square|vertical] [--track N] [--to N] [--pos S] [--status playing|paused] "
-			     "[--scale F] [--out file.png] [--outdir dir] [--bg stage|none] [--no-art] [--reduced-motion] [--tracks manifest.tsv]\n");
+			     "[--scale F] [--out file.png] [--outdir dir] [--bg stage|none] [--no-art] [--reduced-motion] [--tracks manifest.tsv]\n"
+			     "       [--variant N] [--audio none|silence|synth|sine:HZ|file.wav] [--fixture white|black|gray|saturated|muddy] [--unknown-duration]\n");
 	return 2;
 }
