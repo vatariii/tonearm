@@ -19,6 +19,7 @@ struct Rig {
 	int layerRasters = 0;
 	tonearm::MotionFrame motion; // what the host reports about animated artwork
 	tonearm::SpectrumFrame spectrum; // Frequency: what the audio tap reports
+	bool rasterize = true; // false models the raster worker not having answered yet
 
 	explicit Rig(const tonearm::Style &s) : style(s), scene(s)
 	{
@@ -57,7 +58,7 @@ struct Rig {
 		in.motion = motion;
 		in.spectrum = spectrum;
 		scene.update(t, in);
-		if (auto req = scene.layerRequest()) {
+		if (auto req = rasterize ? scene.layerRequest() : std::nullopt) {
 			scene.provideLayers(req->key, tonearm::rasterizeLayers(req->style, req->content, testsupport::text()));
 			++layerRasters;
 			scene.update(t, in);

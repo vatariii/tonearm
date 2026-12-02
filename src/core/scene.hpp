@@ -106,6 +106,13 @@ public:
 
 	// Advance with a monotonic time in seconds.
 	void update(double t, const SceneInput &in);
+	// The host calls this on the first frame OBS shows the source again after it skipped
+	// update() while hidden. The next update() catches up without the viewer seeing it:
+	// a card that is still current stays put with its progress, platter and dimming
+	// brought up to date at once; anything out of date (another track, new settings, a
+	// card that should have gone) is dropped, and the current card appears as if new
+	// once it is rasterized. The old card never crossfades out on screen.
+	void resumeAfterHidden() { resumePending_ = true; }
 
 	// Work the host should perform. Keys change when the request changes.
 	std::optional<LayerRequest> layerRequest() const;
@@ -200,6 +207,7 @@ private:
 	std::string videoIdentity_;
 
 	double lastT_ = 0;
+	bool resumePending_ = false;
 	std::string lastAppId_;
 	// Global transform for appear/disappear
 	float gOpacity_ = 1, gScale_ = 1, gDy_ = 0;

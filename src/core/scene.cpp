@@ -152,6 +152,30 @@ void Scene::update(double t, const SceneInput &in)
 	if (hasDesired_)
 		desiredKey_ = mixKey(desired_.identity, desired_.artworkHash, styleVersion_);
 
+	// Shown again after the host skipped updates while OBS didn't show the source.
+	const bool resuming = resumePending_;
+	resumePending_ = false;
+	if (resuming) {
+		const bool current = wantVisible && cur_.layers && cur_.layers->identity == desired_.identity &&
+				     cur_.layers->artworkHash == desired_.artworkHash && desiredKey_ == lastProvidedKey();
+		prev_ = {};
+		transitionStart_ = -1e9;
+		if (current) {
+			targetVisible_ = true;
+			appear_ = appearFrom_ = 1.0f;
+		} else {
+			// Out of date: show nothing until the current content is rasterized, then
+			// appear as a newly shown card would.
+			cur_ = {};
+			providedKey_ = 0;
+			times_ = {};
+			targetVisible_ = false;
+			appear_ = appearFrom_ = 0.0f;
+			appearChangedAt_ = t;
+		}
+		meter_.reset(); // the audio tap was released while hidden; bars rise from rest
+	}
+
 	// Only become visible once there is something rasterized to show.
 	if (wantVisible && !cur_.layers)
 		wantVisible = false;
@@ -169,7 +193,7 @@ void Scene::update(double t, const SceneInput &in)
 	}
 
 	const bool dimWanted = status_ == PlaybackStatus::Paused && style_.paused == PausedBehavior::Dim;
-	dim_ = approach(dim_, dimWanted ? 1.0f : 0.0f, static_cast<float>(dt), style_.reducedMotion ? 0.0f : 0.11f);
+	dim_ = approach(dim_, dimWanted ? 1.0f : 0.0f, static_cast<float>(dt), style_.reducedMotion || resuming ? 0.0f : 0.11f);
 
 	// The platter spins up to 33 1/3 RPM while playing and coasts down on pause. The
 	// arm sets down on the lead-in, tracks inward with the song, and lifts back to its
@@ -189,6 +213,11 @@ void Scene::update(double t, const SceneInput &in)
 		}
 		if (style_.reducedMotion) {
 			spin_ = 0;
+			armAngle_ = armTarget_;
+			armVelocity_ = 0;
+		} else if (resuming) {
+			// The platter kept turning off screen: no spin-up, no arm sweep across the record.
+			spin_ = playing ? 3.4906585f : 0.0f;
 			armAngle_ = armTarget_;
 			armVelocity_ = 0;
 		} else {
@@ -223,7 +252,7 @@ void Scene::update(double t, const SceneInput &in)
 
 	// Progress: follow the timeline exactly, but glide across jumps (seeks, new tracks).
 	const float target = timelineKnown_ ? static_cast<float>(std::clamp(positionSec_ / durationSec_, 0.0, 1.0)) : 0.0f;
-	if (style_.reducedMotion || std::fabs(target - progressShown_) < 0.004f)
+	if (style_.reducedMotion || resuming || std::fabs(target - progressShown_) < 0.004f)
 		progressShown_ = target;
 	else
 		progressShown_ = approach(progressShown_, target, static_cast<float>(dt), 0.085f);

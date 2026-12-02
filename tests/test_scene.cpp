@@ -38,6 +38,74 @@ TEST("activity: a hidden overlay does no work although its card stays visible wh
 	CHECK(!overlayNeedsWork(false));
 }
 
+// The OBS source stops updating its scene while OBS doesn't show it and calls
+// resumeAfterHidden() on the first shown frame. These cover what the viewer sees then.
+
+TEST("scene: shown again after the track changed while hidden, the old card is never drawn")
+{
+	Rig r(glass());
+	r.run(0, 2);
+	const auto oldIds = r.imageIds();
+	CHECK(!oldIds.empty());
+	// Hidden from 2 s to 20 s; the player moved on to another album meanwhile.
+	r.setTrack(1, PlaybackStatus::Playing, 5, 10);
+	r.scene.resumeAfterHidden();
+	r.rasterize = false; // the raster worker hasn't answered yet
+	r.step(20);
+	CHECK_MSG(r.ops.empty(), "nothing may be drawn until the current track is rasterized");
+	r.rasterize = true;
+	bool stale = false;
+	for (double t = 20 + 1.0 / 60.0; t <= 22; t += 1.0 / 60.0) {
+		r.step(t);
+		for (auto id : r.imageIds())
+			stale |= id != 0 && oldIds.count(id) > 0;
+	}
+	CHECK_MSG(!stale, "the previous album's card must not reappear or crossfade out");
+	CHECK(r.scene.visible());
+	CHECK(r.scene.shownIdentity() == r.session.track.identity());
+}
+
+TEST("scene: shown again on the same track, the card stays put and progress is current at once")
+{
+	Rig r(glass()); // track 0 at 30 s, playing
+	r.run(0, 2);
+	const float full = r.totalOpacity();
+	const int rasters = r.layerRasters;
+	// Hidden from 2 s to 40 s while the same track kept playing.
+	r.scene.resumeAfterHidden();
+	r.step(40);
+	CHECK_NEAR(r.totalOpacity(), full, full * 0.02);
+	CHECK(r.layerRasters == rasters); // same card, nothing re-rasterized
+	const float expected = static_cast<float>((30.0 + 40.0) / demoDuration(0));
+	CHECK_NEAR(r.progressFill(), expected, 0.003);
+}
+
+TEST("scene: a card that should have gone while hidden is not seen fading out when shown again")
+{
+	Rig r(glass());
+	r.run(0, 2);
+	CHECK(!r.ops.empty());
+	r.hasSession = false; // the player closed while hidden
+	r.scene.resumeAfterHidden();
+	r.step(30);
+	CHECK(r.ops.empty());
+	CHECK(!r.scene.visible());
+}
+
+TEST("scene: Frequency bars start from rest when shown again, not from levels frozen while hidden")
+{
+	Rig r(makePreset("frequency", LayoutMode::ExpandedHorizontal));
+	r.spectrum.active = true;
+	r.spectrum.db.fill(-10);
+	r.run(0, 2);
+	CHECK(!r.scene.meter().resting());
+	// Hidden: the audio tap was released, so nothing arrives on the first shown frame.
+	r.spectrum.active = false;
+	r.scene.resumeAfterHidden();
+	r.step(30);
+	CHECK(r.scene.meter().resting());
+}
+
 TEST("scene: a playing track fades in and settles")
 {
 	Rig r(glass());
