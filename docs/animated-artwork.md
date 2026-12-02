@@ -67,7 +67,7 @@ The settings are in **Animated artwork (Experimental)** in the source properties
 | Track changes | The old video is dropped at once (the still cover underneath matches it), then the new one fades in when its first frame is decoded. A stale frame from the previous video is never shown |
 | Next track from the same album | The same video keeps playing without restarting |
 | Music paused | The video is dimmed like the still cover, using a tint so the cover underneath never shows through, and freezes unless *Keep looping* is on |
-| Source not visible in any scene | Decoding is paused |
+| Source not visible in any scene, scene or projector | Decoding is paused and no new videos are looked up or opened, also while a track is playing (since 0.4.1). A lookup already running when the source was hidden may still finish and open its file once. The paused decoder keeps its video memory, so showing the source again resumes without reopening the file |
 | Feature switched off | The decoder and its thread are destroyed, and the open file is closed |
 | Sample tracks (*Show sample tracks when nothing is playing*) | Still covers only |
 
@@ -130,7 +130,7 @@ The design choices that keep the cost down:
 
 - Each Tonearm source creates one private OBS media decoder. A source is not decoded twice merely because its scene is rendered multiple times. Multiple separately configured Tonearm sources can each have their own decoder.
 - Tonearm can copy up to 60 frames per second into one reused cropped texture, never exceeding OBS's render cadence. This preserves the original decoded 24/30/60 FPS motion frames without inventing additional animation. Smart picks the efficient 1080p H.264 stream for compact overlays while retaining high-quality supersampling.
-- No copies happen while the still cover is shown, and decoding is paused while the source is hidden.
+- No copies happen while the still cover is shown, and decoding is paused while the source is hidden. The paused decoder keeps the video memory it already allocated.
 - File lookups run on their own thread, never on OBS's graphics or UI threads.
 
 GPU load, encoder impact and hardware decoding on Windows still need measuring on a real PC (see [Testing](testing.md#animated-artwork)).
