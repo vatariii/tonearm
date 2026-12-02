@@ -2,6 +2,8 @@
 #include "check.hpp"
 #include "rig.hpp"
 
+#include "core/activity.hpp"
+
 using namespace tonearm;
 
 namespace {
@@ -18,6 +20,22 @@ TEST("scene: nothing is drawn while idle with the default hide behaviour")
 	r.run(0, 1);
 	CHECK(r.ops.empty());
 	CHECK(!r.scene.visible());
+}
+
+TEST("activity: a hidden overlay does no work although its card stays visible while a player plays")
+{
+	// The scene only fades out when playback goes idle, so card visibility can't decide
+	// whether a hidden OBS source keeps resolving, decoding and rasterizing.
+	Rig r(glass());
+	r.run(0, 2);
+	CHECK(r.scene.visible());
+	r.run(2, 30);
+	CHECK(r.scene.visible());
+	CHECK(!overlayNeedsWork(false));
+	CHECK(overlayNeedsWork(true));
+	r.hasSession = false; // also when nothing plays
+	r.run(30, 32);
+	CHECK(!overlayNeedsWork(false));
 }
 
 TEST("scene: a playing track fades in and settles")

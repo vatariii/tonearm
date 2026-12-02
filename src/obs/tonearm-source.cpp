@@ -2,6 +2,7 @@
 #include "tonearm-source.hpp"
 
 #include "audio-tap.hpp"
+#include "core/activity.hpp"
 #include "core/demo.hpp"
 #include "gpu-compositor.hpp"
 #include "media-service.hpp"
@@ -167,14 +168,14 @@ struct TonearmSource {
 				audioSource = pendingAudioSource;
 			}
 		}
-		const bool showingNow = obs_source_showing(source);
-		updateAudioTap(showingNow || scene->visible());
-
-		// Nothing to do while the source is not visible anywhere (keeps CPU at zero in game scenes
-		// that don't include the overlay). Media snapshots are still kept fresh by the provider.
+		// Nothing to do while the source is not shown anywhere (keeps CPU, GPU decoding and the
+		// audio tap idle in game scenes that don't include the overlay), even if a player is
+		// still playing: OBS draws nothing for a hidden source, so its fade-out can't be seen.
+		// Media snapshots are still kept fresh by the provider.
 		const bool showing = obs_source_showing(source);
-		if (!showing && !scene->visible()) {
-			motion.tick(nullptr, false, MotionShape::Square); // pauses decoding while hidden
+		updateAudioTap(overlayNeedsWork(showing)); // released after its two-second grace period
+		if (!overlayNeedsWork(showing)) {
+			motion.tick(nullptr, false, MotionShape::Square); // pauses decoding, no new lookups
 			return;
 		}
 

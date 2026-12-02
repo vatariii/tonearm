@@ -6,6 +6,8 @@ All notable changes to Tonearm are listed here. The format follows [Keep a Chang
 
 ### Fixed
 
+- A source hidden while music is playing now really goes idle. It used to keep looking up and decoding animated artwork, rasterizing and listening to its Frequency audio source until the player stopped, because it waited for a fade-out that a hidden source never shows. Hidden sources now pause decoding, make no new artwork lookups and release the audio tap after its two-second grace period, as documented.
+
 - Surface Opacity now fades the Editorial and Turntable backgrounds too. Before, both presets ignored values between 1% and 99% and only reacted at 0%. Turntable keeps the tonearm's bearing solid while the plinth fades.
 - Editorial no longer loses its album art at 0% Surface Opacity. The background disappears and the cover stays.
 
