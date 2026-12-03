@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(tonearm VERSION 0.4.0 LANGUAGES C CXX)
+project(tonearm VERSION 0.4.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -130,7 +130,7 @@ if(TONEARM_BUILD_TESTS)
                                tests/test_layout.cpp tests/test_scene.cpp tests/test_raster.cpp
                                tests/test_text.cpp tests/test_motion.cpp tests/test_catalog_match.cpp
                                tests/test_net_cache.cpp tests/test_spectrum.cpp tests/test_collection.cpp tests/test_marquee.cpp
-    tests/test_transition.cpp)
+    tests/test_transition.cpp tests/test_activity.cpp tests/test_audit_bounds.cpp)
   target_link_libraries(tonearm-tests PRIVATE tonearm_media)
   target_compile_definitions(tonearm-tests PRIVATE TONEARM_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
   add_test(NAME tonearm-tests COMMAND tonearm-tests)
@@ -152,5 +152,11 @@ if(TONEARM_BUILD_TESTS)
     target_include_directories(tonearm-hls-cache-smoke PRIVATE src)
     target_link_libraries(tonearm-hls-cache-smoke PRIVATE tonearm_media winhttp)
     target_compile_definitions(tonearm-hls-cache-smoke PRIVATE TONEARM_VERSION="${PROJECT_VERSION}")
+    # HTTPS cancellation and deadline against a local stalled server (no network).
+    add_executable(tonearm-http-cancel-smoke tests/http-cancel-smoke.cpp src/obs/http-client.cpp)
+    target_include_directories(tonearm-http-cancel-smoke PRIVATE src)
+    target_link_libraries(tonearm-http-cancel-smoke PRIVATE tonearm_media winhttp ws2_32)
+    target_compile_definitions(tonearm-http-cancel-smoke PRIVATE TONEARM_VERSION="${PROJECT_VERSION}")
+    add_test(NAME tonearm-http-cancel-smoke COMMAND tonearm-http-cancel-smoke)
   endif()
 endif()

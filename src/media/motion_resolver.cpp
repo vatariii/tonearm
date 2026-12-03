@@ -109,6 +109,14 @@ void MotionResolver::request(uint64_t serial, const MotionQuery &q)
 	cv_.notify_all();
 }
 
+void MotionResolver::cancel()
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	hasPending_ = false;
+	if (!runningKey_.empty())
+		cancelCurrent_ = true;
+}
+
 void MotionResolver::clearCache()
 {
 	std::lock_guard<std::mutex> lock(mutex_);

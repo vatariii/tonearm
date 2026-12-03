@@ -2,6 +2,7 @@
 #include "tonearm-source.hpp"
 
 #include "audio-tap.hpp"
+#include "core/activity.hpp"
 #include "core/demo.hpp"
 #include "gpu-compositor.hpp"
 #include "media-service.hpp"
@@ -63,7 +64,10 @@ struct TonearmSource {
 	// the Frequency preset; it is released two seconds after the overlay is hidden.
 	std::string audioSource;
 	uint64_t audioTap = 0;
-	double audioUnneededSince = -1;
+	AudioTapLease audioLease;
+	// Set while tick() skips the scene because OBS doesn't show the source; the first
+	// shown frame then lets the scene catch up without showing a stale card.
+	bool skippedWhileHidden = false;
 
 	std::atomic<uint32_t> width{560}, height{168};
 	std::atomic<bool> hasShownLayers{false};
@@ -153,29 +157,43 @@ struct TonearmSource {
 	void tick(float seconds)
 	{
 		t += seconds;
+		bool styleChanged = false;
+		bool audioSourceChanged = false;
 		{
+			// Copy what update() left under the lock; act on it after (setStyle and the
+			// audio tap never run while the UI thread could be waiting on this lock).
 			std::lock_guard<std::mutex> lock(pendingMutex);
 			if (hasPending) {
 				style = pendingStyle;
 				policy = pendingPolicy;
-				scene->setStyle(style);
 				hasPending = false;
+				styleChanged = true;
 			}
 			if (pendingAudioSource != audioSource) {
-				AudioTaps::instance().unsubscribe(audioTap);
-				audioTap = 0;
 				audioSource = pendingAudioSource;
+				audioSourceChanged = true;
 			}
 		}
-		const bool showingNow = obs_source_showing(source);
-		updateAudioTap(showingNow || scene->visible());
-
-		// Nothing to do while the source is not visible anywhere (keeps CPU at zero in game scenes
-		// that don't include the overlay). Media snapshots are still kept fresh by the provider.
+		if (styleChanged)
+			scene->setStyle(style);
+		if (audioSourceChanged) {
+			AudioTaps::instance().unsubscribe(audioTap); // returns at once; the tap worker detaches
+			audioTap = 0;
+		}
+		// Nothing to do while the source is not shown anywhere (keeps CPU, GPU decoding and the
+		// audio tap idle in game scenes that don't include the overlay), even if a player is
+		// still playing: OBS draws nothing for a hidden source, so its fade-out can't be seen.
+		// Media snapshots are still kept fresh by the provider.
 		const bool showing = obs_source_showing(source);
-		if (!showing && !scene->visible()) {
-			motion.tick(nullptr, false, MotionShape::Square); // pauses decoding while hidden
+		updateAudioTap(overlayNeedsWork(showing)); // released after its two-second grace period
+		if (!overlayNeedsWork(showing)) {
+			motion.tick(nullptr, false, MotionShape::Square); // pauses decoding, no new lookups
+			skippedWhileHidden = true;
 			return;
+		}
+		if (skippedWhileHidden) {
+			skippedWhileHidden = false;
+			scene->resumeAfterHidden();
 		}
 
 		const auto snap = MediaService::instance().snapshot();
@@ -223,23 +241,17 @@ struct TonearmSource {
 
 	void updateAudioTap(bool visible)
 	{
-		const bool wanted = visible && style.composition == Composition::Frequency && !audioSource.empty();
-		if (wanted) {
-			audioUnneededSince = -1;
-			if (!audioTap)
-				audioTap = AudioTaps::instance().subscribe(audioSource);
-			return;
-		}
-		if (!audioTap)
-			return;
-		if (audioUnneededSince < 0)
-			audioUnneededSince = t;
-		// A short grace period keeps quick scene switches from re-attaching.
-		const bool presetChanged = style.composition != Composition::Frequency || audioSource.empty();
-		if (presetChanged || t - audioUnneededSince > 2.0) {
+		const bool keepable = style.composition == Composition::Frequency && !audioSource.empty();
+		switch (audioLease.update(t, visible && keepable, audioTap != 0, keepable)) {
+		case AudioTapLease::Action::Attach:
+			audioTap = AudioTaps::instance().subscribe(audioSource);
+			break;
+		case AudioTapLease::Action::Release:
 			AudioTaps::instance().unsubscribe(audioTap);
 			audioTap = 0;
-			audioUnneededSince = -1;
+			break;
+		case AudioTapLease::Action::None:
+			break;
 		}
 	}
 

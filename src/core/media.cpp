@@ -1,10 +1,37 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "media.hpp"
 
+#include <cmath>
+
 #include <algorithm>
 #include <cctype>
 
 namespace tonearm {
+
+bool sameForDisplay(const MediaSnapshot &a, const MediaSnapshot &b, Clock::time_point now)
+{
+	if (a.state != b.state || a.systemCurrentAppId != b.systemCurrentAppId || a.sessions.size() != b.sessions.size())
+		return false;
+	for (size_t i = 0; i < a.sessions.size(); ++i) {
+		const MediaSession &x = a.sessions[i], &y = b.sessions[i];
+		if (x.appId != y.appId || x.appName != y.appName || x.status != y.status)
+			return false;
+		const TrackInfo &s = x.track, &t = y.track;
+		if (s.title != t.title || s.artist != t.artist || s.album != t.album || s.albumArtist != t.albumArtist ||
+		    s.artworkHash != t.artworkHash || (s.artwork == nullptr) != (t.artwork == nullptr))
+			return false;
+		const Timeline &p = x.timeline, &q = y.timeline;
+		if (p.known != q.known)
+			return false;
+		if (!p.known)
+			continue;
+		const bool playing = x.status == PlaybackStatus::Playing;
+		if (std::abs(p.durationSec - q.durationSec) > 0.01 || std::abs(p.rate - q.rate) > 1e-6 ||
+		    std::abs(p.positionAt(now, playing) - q.positionAt(now, playing)) > 0.25)
+			return false;
+	}
+	return true;
+}
 
 double Timeline::positionAt(Clock::time_point now, bool playing) const
 {

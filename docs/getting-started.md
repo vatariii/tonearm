@@ -53,7 +53,7 @@ Web browsers are ignored unless you tick **Include web browsers** or put the bro
 
 ## Several overlays
 
-You can add more than one Tonearm source, for example a compact bar in your gameplay scene and a vertical card in your "be right back" scene. They share one connection to Windows, so extra sources cost almost nothing while hidden.
+You can add more than one Tonearm source, for example a compact bar in your gameplay scene and a vertical card in your "be right back" scene. They share one connection to Windows, so extra sources cost almost nothing while hidden. A hidden source with animated artwork keeps its paused decoder, and the video memory that goes with it, until it is removed or the feature is switched off.
 
 ## Sharing a look
 

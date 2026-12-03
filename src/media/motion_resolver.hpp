@@ -64,6 +64,9 @@ public:
 
 	// Newest request wins; a pending or running older request is cancelled.
 	void request(uint64_t serial, const MotionQuery &q);
+	// Drops the pending request and cancels a running lookup; its answer is neither
+	// cached nor delivered. Cached answers stay.
+	void cancel();
 	// Forget cached answers (e.g. when the library may have changed).
 	void clearCache();
 

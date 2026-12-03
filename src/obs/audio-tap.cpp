@@ -25,15 +25,25 @@ constexpr auto kPeriod = std::chrono::milliseconds(20); // 50 Hz analysis
 
 struct Tap {
 	std::string uuid;
-	obs_source_t *source = nullptr; // strong reference while attached
-	AudioRing ring{8192};
+
+	// Worker thread only.
+	obs_source_t *source = nullptr; // strong reference while the callback is attached
 	std::unique_ptr<SpectrumAnalyzer> analyzer;
+	uint64_t nextRetryNs = 0;
+	TapStatus workStatus = TapStatus::Missing;
+	SpectrumFrame workFrame;
+
+	// Audio thread (writer) and worker (reader).
+	AudioRing ring{8192};
 	std::atomic<uint64_t> lastAudioNs{0};
 	int channels = 2; // fixed before the callback is added
+
+	// Guarded by Impl::m.
 	int refs = 0;
+	bool retired = false;   // no handle left; waiting for the worker to detach it
+	bool attempted = false; // the worker has tried to attach at least once
 	TapStatus status = TapStatus::Missing;
 	SpectrumFrame frame;
-	uint64_t nextRetryNs = 0;
 };
 
 // Runs on OBS's audio thread under the source's audio callback mutex. Bounded work:
@@ -53,38 +63,36 @@ void onAudio(void *param, obs_source_t *, const struct audio_data *audio, bool m
 } // namespace
 
 struct AudioTaps::Impl {
-	std::mutex life; // serializes subscribe/unsubscribe/shutdown (worker start and join)
+	std::mutex life; // serializes shutdown calls
 	mutable std::mutex m;
-	std::map<std::string, std::unique_ptr<Tap>> taps; // by source UUID
-	std::map<uint64_t, std::string> handles;
-	uint64_t nextHandle = 1;
-	std::thread worker;
 	std::condition_variable cv;
+	std::map<std::string, std::shared_ptr<Tap>> taps; // live taps, by source UUID
+	std::map<uint64_t, std::shared_ptr<Tap>> handles;
+	// Taps without handles. The worker removes their callbacks; the Tap object (the
+	// callback's data) lives until then, so a running callback never sees freed memory.
+	std::vector<std::shared_ptr<Tap>> retired;
+	uint64_t nextHandle = 1;
 	bool stop = false;
-	std::vector<float> block = std::vector<float>(SpectrumAnalyzer::kSize);
-	// Detached sources are released after `m` is unlocked: a final release can run
-	// the source's destructor, which must never happen under our lock.
-	std::vector<obs_source_t *> releases;
+	bool wake = false;
+	bool running = false;
+	std::thread worker;
+	std::atomic<int> attached{0};
+	std::atomic<int> testDelayMs{0};
+	std::vector<float> block = std::vector<float>(SpectrumAnalyzer::kSize); // worker only
 
-	void flushReleases(std::vector<obs_source_t *> &list)
-	{
-		for (obs_source_t *src : list)
-			obs_source_release(src);
-		list.clear();
-	}
-
-	// Both run with `m` held.
+	// Worker thread only, never with `m` held: these call into OBS, and a final
+	// release can run the source's destructor.
 	void attach(Tap &t)
 	{
 		obs_source_t *src = obs_get_source_by_uuid(t.uuid.c_str());
 		if (!src) {
-			t.status = TapStatus::Missing;
+			t.workStatus = TapStatus::Missing;
 			t.nextRetryNs = os_gettime_ns() + kRetryNs;
 			return;
 		}
 		if (!(obs_source_get_output_flags(src) & OBS_SOURCE_AUDIO)) {
-			releases.push_back(src);
-			t.status = TapStatus::NoAudio;
+			obs_source_release(src);
+			t.workStatus = TapStatus::NoAudio;
 			t.nextRetryNs = os_gettime_ns() + kRetryNs;
 			return;
 		}
@@ -95,9 +103,10 @@ struct AudioTaps::Impl {
 			t.analyzer = std::make_unique<SpectrumAnalyzer>(rate);
 		t.lastAudioNs.store(0, std::memory_order_relaxed);
 		t.source = src;
-		t.status = TapStatus::Quiet;
-		t.frame = {};
+		t.workStatus = TapStatus::Quiet;
+		t.workFrame = {};
 		obs_source_add_audio_capture_callback(src, onAudio, &t);
+		attached.fetch_add(1);
 	}
 
 	void detach(Tap &t)
@@ -107,64 +116,79 @@ struct AudioTaps::Impl {
 		// Returns only once no callback for this tap is running (OBS holds the
 		// callback mutex while calling), so the tap can be freed right after.
 		obs_source_remove_audio_capture_callback(t.source, onAudio, &t);
-		releases.push_back(t.source);
+		obs_source_release(t.source);
 		t.source = nullptr;
-		t.frame = {};
+		t.workFrame = {};
+		attached.fetch_sub(1);
+	}
+
+	void service(Tap &t, uint64_t now)
+	{
+		if (t.source && obs_source_removed(t.source)) {
+			detach(t);
+			t.workStatus = TapStatus::Missing;
+			t.nextRetryNs = now + kRetryNs;
+		}
+		if (!t.source) {
+			if (now >= t.nextRetryNs)
+				attach(t);
+			return;
+		}
+		const uint64_t last = t.lastAudioNs.load(std::memory_order_relaxed);
+		if (last == 0 || now - last > kQuietNs) {
+			t.workFrame.active = false;
+			t.workStatus = TapStatus::Quiet;
+			return;
+		}
+		if (t.ring.readLatest(block.data(), block.size())) {
+			t.analyzer->analyze(block.data(), t.workFrame.db);
+			t.workFrame.active = true;
+			++t.workFrame.serial;
+			t.workStatus = TapStatus::Listening;
+		}
 	}
 
 	void run()
 	{
 		std::unique_lock<std::mutex> lock(m);
-		while (!stop) {
-			cv.wait_for(lock, kPeriod, [&] { return stop; });
-			if (stop)
-				break;
-			const uint64_t now = os_gettime_ns();
-			for (auto &[uuid, tp] : taps) {
-				Tap &t = *tp;
-				if (t.source && obs_source_removed(t.source)) {
-					detach(t);
-					t.status = TapStatus::Missing;
-					t.nextRetryNs = now + kRetryNs;
-				}
-				if (!t.source) {
-					if (now >= t.nextRetryNs)
-						attach(t);
-					continue;
-				}
-				const uint64_t last = t.lastAudioNs.load(std::memory_order_relaxed);
-				if (last == 0 || now - last > kQuietNs) {
-					t.frame.active = false;
-					t.status = TapStatus::Quiet;
-					continue;
-				}
-				if (t.ring.readLatest(block.data(), block.size())) {
-					t.analyzer->analyze(block.data(), t.frame.db);
-					t.frame.active = true;
-					++t.frame.serial;
-					t.status = TapStatus::Listening;
-				}
+		for (;;) {
+			if (taps.empty() && retired.empty())
+				cv.wait(lock, [&] { return stop || wake || !taps.empty() || !retired.empty(); }); // parked
+			else
+				cv.wait_for(lock, kPeriod, [&] { return stop || wake; });
+			wake = false;
+			const bool stopping = stop;
+			std::vector<std::shared_ptr<Tap>> gone;
+			gone.swap(retired);
+			std::vector<std::shared_ptr<Tap>> live;
+			if (!stopping) {
+				live.reserve(taps.size());
+				for (auto &kv : taps)
+					live.push_back(kv.second);
 			}
-			if (!releases.empty()) {
-				std::vector<obs_source_t *> list;
-				list.swap(releases);
-				lock.unlock();
-				flushReleases(list);
-				lock.lock();
-			}
-		}
-	}
+			lock.unlock();
 
-	void stopWorker()
-	{
-		{
-			std::lock_guard<std::mutex> lock(m);
-			stop = true;
+			if (const int delay = testDelayMs.load(); delay > 0)
+				std::this_thread::sleep_for(std::chrono::milliseconds(delay));
+			for (auto &t : gone)
+				detach(*t);
+			gone.clear(); // frees retired taps: their callbacks are gone
+			const uint64_t now = os_gettime_ns();
+			for (auto &t : live)
+				service(*t, now);
+
+			lock.lock();
+			for (auto &t : live) {
+				// A tap retired meanwhile is detached on the next round, never published.
+				if (t->retired)
+					continue;
+				t->status = t->workStatus;
+				t->frame = t->workFrame;
+				t->attempted = true;
+			}
+			if (stopping && retired.empty())
+				return;
 		}
-		cv.notify_all();
-		if (worker.joinable())
-			worker.join();
-		stop = false;
 	}
 };
 
@@ -185,27 +209,29 @@ uint64_t AudioTaps::subscribe(const std::string &uuid)
 	if (uuid.empty())
 		return 0;
 	Impl &I = impl();
-	std::lock_guard<std::mutex> life(I.life);
+	bool created = false;
 	uint64_t handle = 0;
-	std::vector<obs_source_t *> list;
 	{
 		std::lock_guard<std::mutex> lock(I.m);
 		auto &slot = I.taps[uuid];
 		if (!slot) {
-			slot = std::make_unique<Tap>();
+			slot = std::make_shared<Tap>();
 			slot->uuid = uuid;
-			I.attach(*slot);
-			blog(LOG_INFO, "[tonearm] Frequency: listening to an audio source (%s)",
-			     slot->status == TapStatus::Missing ? "not found yet" : "attached");
+			created = true;
+			I.wake = true; // attach promptly, not on the next analysis round
 		}
 		++slot->refs;
 		handle = I.nextHandle++;
-		I.handles[handle] = uuid;
-		list.swap(I.releases);
+		I.handles[handle] = slot;
+		if (!I.running) {
+			// Started once; it parks while no tap exists and is joined at module unload.
+			I.running = true;
+			I.worker = std::thread([&I] { I.run(); });
+		}
 	}
-	I.flushReleases(list);
-	if (!I.worker.joinable())
-		I.worker = std::thread([&I] { I.run(); });
+	I.cv.notify_all();
+	if (created)
+		blog(LOG_INFO, "[tonearm] Frequency: listening to an audio source");
 	return handle;
 }
 
@@ -214,27 +240,28 @@ void AudioTaps::unsubscribe(uint64_t handle)
 	if (!handle)
 		return;
 	Impl &I = impl();
-	std::lock_guard<std::mutex> life(I.life);
-	bool empty = false;
-	std::vector<obs_source_t *> list;
+	bool released = false;
 	{
 		std::lock_guard<std::mutex> lock(I.m);
 		auto h = I.handles.find(handle);
 		if (h == I.handles.end())
 			return;
-		auto it = I.taps.find(h->second);
+		std::shared_ptr<Tap> tap = std::move(h->second);
 		I.handles.erase(h);
-		if (it != I.taps.end() && --it->second->refs <= 0) {
-			I.detach(*it->second);
-			I.taps.erase(it);
-			blog(LOG_INFO, "[tonearm] Frequency: audio source released");
+		if (--tap->refs <= 0) {
+			tap->retired = true;
+			auto it = I.taps.find(tap->uuid);
+			if (it != I.taps.end() && it->second == tap)
+				I.taps.erase(it);
+			I.retired.push_back(std::move(tap));
+			I.wake = true;
+			released = true;
 		}
-		empty = I.taps.empty();
-		list.swap(I.releases);
 	}
-	I.flushReleases(list);
-	if (empty)
-		I.stopWorker();
+	if (released) {
+		I.cv.notify_all();
+		blog(LOG_INFO, "[tonearm] Frequency: audio source released");
+	}
 }
 
 SpectrumFrame AudioTaps::frame(uint64_t handle) const
@@ -242,10 +269,7 @@ SpectrumFrame AudioTaps::frame(uint64_t handle) const
 	Impl &I = impl();
 	std::lock_guard<std::mutex> lock(I.m);
 	auto h = I.handles.find(handle);
-	if (h == I.handles.end())
-		return {};
-	auto it = I.taps.find(h->second);
-	return it != I.taps.end() ? it->second->frame : SpectrumFrame{};
+	return h != I.handles.end() ? h->second->frame : SpectrumFrame{};
 }
 
 TapStatus AudioTaps::status(uint64_t handle) const
@@ -255,8 +279,7 @@ TapStatus AudioTaps::status(uint64_t handle) const
 	auto h = I.handles.find(handle);
 	if (h == I.handles.end())
 		return TapStatus::None;
-	auto it = I.taps.find(h->second);
-	return it != I.taps.end() ? it->second->status : TapStatus::None;
+	return h->second->attempted ? h->second->status : TapStatus::Quiet;
 }
 
 TapStatus AudioTaps::probe(const std::string &uuid) const
@@ -267,7 +290,7 @@ TapStatus AudioTaps::probe(const std::string &uuid) const
 	{
 		std::lock_guard<std::mutex> lock(I.m);
 		auto it = I.taps.find(uuid);
-		if (it != I.taps.end())
+		if (it != I.taps.end() && it->second->attempted)
 			return it->second->status;
 	}
 	obs_source_t *src = obs_get_source_by_uuid(uuid.c_str());
@@ -280,29 +303,42 @@ TapStatus AudioTaps::probe(const std::string &uuid) const
 
 int AudioTaps::attachedCount() const
 {
-	Impl &I = impl();
-	std::lock_guard<std::mutex> lock(I.m);
-	int n = 0;
-	for (const auto &[uuid, t] : I.taps)
-		n += t->source != nullptr;
-	return n;
+	return impl().attached.load();
+}
+
+void AudioTaps::setWorkerDelayForTesting(int milliseconds)
+{
+	impl().testDelayMs.store(std::max(0, milliseconds));
 }
 
 void AudioTaps::shutdown()
 {
 	Impl &I = impl();
 	std::lock_guard<std::mutex> life(I.life);
-	std::vector<obs_source_t *> list;
+	std::thread worker;
 	{
 		std::lock_guard<std::mutex> lock(I.m);
-		for (auto &[uuid, t] : I.taps)
-			I.detach(*t);
+		for (auto &kv : I.taps) {
+			kv.second->retired = true;
+			I.retired.push_back(kv.second);
+		}
 		I.taps.clear();
 		I.handles.clear();
-		list.swap(I.releases);
+		if (!I.running) {
+			I.retired.clear(); // only the worker ever attaches, so nothing is registered
+			return;
+		}
+		I.stop = true;
+		worker = std::move(I.worker);
 	}
-	I.flushReleases(list);
-	I.stopWorker();
+	I.cv.notify_all();
+	// The worker detaches every callback and releases every source before it exits.
+	if (worker.joinable())
+		worker.join();
+	std::lock_guard<std::mutex> lock(I.m);
+	I.stop = false;
+	I.wake = false;
+	I.running = false;
 }
 
 } // namespace tonearm

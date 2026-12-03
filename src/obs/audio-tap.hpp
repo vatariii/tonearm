@@ -11,6 +11,12 @@
 // What it never does: create sources, change routing, volume, mute, monitoring or
 // track assignments, record or store audio, or send it anywhere. Only the eight
 // band levels leave this module.
+//
+// Threads: subscribe, unsubscribe, frame and status never call into OBS and never
+// wait for the worker, so they are safe on OBS's graphics thread. Attaching and
+// detaching the audio callback, and looking up and releasing the source, all happen
+// on the worker. The worker starts with the first tap, parks without waking while
+// no tap exists, and is joined only by shutdown() on module unload.
 #pragma once
 
 #include "core/spectrum.hpp"
@@ -34,8 +40,11 @@ public:
 
 	// Starts (or shares) a tap on the source with this UUID. Returns a handle that
 	// stays valid until unsubscribe(), even when the source is missing; a missing
-	// source is retried every two seconds. Never call from an audio callback.
+	// source is retried every two seconds. The worker attaches the callback shortly
+	// after. Never call from an audio callback.
 	uint64_t subscribe(const std::string &uuid);
+	// Returns at once. When this was the last handle on the source, the worker
+	// detaches the callback and releases the source.
 	void unsubscribe(uint64_t handle);
 
 	SpectrumFrame frame(uint64_t handle) const;
@@ -43,8 +52,12 @@ public:
 	// Status of a source by UUID without subscribing (for the properties dialog).
 	TapStatus probe(const std::string &uuid) const;
 
-	// Number of attached audio callbacks (diagnostics and tests).
+	// Number of audio callbacks currently registered with OBS, including ones the
+	// worker has yet to detach (diagnostics and tests).
 	int attachedCount() const;
+
+	// Tests only: makes each worker round take this much longer, outside every lock.
+	void setWorkerDelayForTesting(int milliseconds);
 
 	// Module unload: detaches everything and stops the worker.
 	void shutdown();

@@ -29,6 +29,8 @@ void MediaService::acquire()
 		provider_ = scripted ? createScriptedProvider() : createSystemProvider();
 		provider_->start();
 		blog(LOG_INFO, "[tonearm] %s media provider started", scripted ? "scripted test" : "system");
+	} else if (refs_ == 1 && provider_) {
+		provider_->setDemand(true); // a source exists again: refresh at once, resume polling
 	}
 }
 
@@ -38,7 +40,10 @@ void MediaService::release()
 	if (refs_ > 0)
 		--refs_;
 	// Keep the provider alive between scene switches; it is cheap while idle and
-	// avoids re-enumerating sessions. It stops on module unload.
+	// avoids re-enumerating sessions. It stops on module unload. With no source left
+	// it may park its periodic safety refresh (events are still followed).
+	if (refs_ == 0 && provider_)
+		provider_->setDemand(false);
 }
 
 void MediaService::shutdown()

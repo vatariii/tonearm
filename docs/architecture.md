@@ -30,7 +30,7 @@ Data moves between threads as immutable snapshots behind a mutex that is held on
 
 ## Media
 
-`SmtcProvider` uses `GlobalSystemMediaTransportControlsSessionManager`. It subscribes to `SessionsChanged`, `CurrentSessionChanged` and, per session, `MediaPropertiesChanged`, `PlaybackInfoChanged` and `TimelinePropertiesChanged`. Handlers only mark what changed; the thread waits 60 ms to coalesce the bursts players send on a track change, then queries once. Metadata and artwork are only re-read after a property event. A slow safety refresh every four seconds re-reads playback state for players that forget to send events. Every asynchronous WinRT call has a two-second deadline, so a hung player can delay updates but can't stall OBS shutdown.
+`SmtcProvider` uses `GlobalSystemMediaTransportControlsSessionManager`. It subscribes to `SessionsChanged`, `CurrentSessionChanged` and, per session, `MediaPropertiesChanged`, `PlaybackInfoChanged` and `TimelinePropertiesChanged`. Handlers only mark what changed; the thread waits 60 ms to coalesce the bursts players send on a track change, then queries once. Besides property events, a safety refresh every two seconds re-reads each session, because some players (Apple Music) change tracks or state without sending one. It runs only while at least one Tonearm source exists; with none, the thread waits for events alone. A refresh that finds nothing a source would display differently publishes nothing, so idle sources see no new snapshots. Every asynchronous WinRT call has a two-second deadline, so a hung player can delay updates but can't stall OBS shutdown.
 
 Event handlers capture a `weak_ptr` to a small signal object rather than the provider, so a callback arriving during shutdown finds nothing to touch.
 
@@ -84,7 +84,7 @@ SMTC track ──► MotionPlayer::tick (graphics thread, on track change)
                  └─► MotionResolver thread ──► MotionSource::resolve()   (LocalFolderSource today)
                         └─► deliver(): obs_source_update(child, file)    (opening media happens here)
 child = private "ffmpeg_source" (OBS's FFmpeg, HW decode, HLS, looping)
-video_render: MotionPlayer::prepare ──► copy the cropped frame into one texrender (≤ 30/s)
+video_render: MotionPlayer::prepare ──► copy the cropped frame into one texrender (≤ 60/s)
               GpuCompositor ──► Video technique: cover crop, rounded mask, card clip, Editorial feather
 ```
 

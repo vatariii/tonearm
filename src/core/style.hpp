@@ -147,4 +147,15 @@ LayoutMode layoutFromId(const std::string &id);
 const char *compositionId(Composition c);
 Composition compositionFromId(const std::string &id);
 
+// The surface sliders (Corner Radius 0-200 %, Surface Opacity, Shadow, Blur, Border
+// and Glow 0-100 %) as fractions. Settings can also arrive from an imported preset,
+// a hand-edited scene collection or obs-websocket, so the value is clamped to the
+// slider's range before anything uses it.
+constexpr long long kCornerRadiusMaxPercent = 200;
+constexpr long long kSurfaceSliderMaxPercent = 100;
+constexpr float sliderFraction(long long percent, long long maxPercent)
+{
+	return static_cast<float>(percent < 0 ? 0 : (percent > maxPercent ? maxPercent : percent)) / 100.0f;
+}
+
 } // namespace tonearm

@@ -2,6 +2,7 @@
 // DirectWrite text backend (Windows). Bundled fonts are combined with the system
 // font set, so users can also pick any installed family, and DirectWrite's system
 // fallback covers scripts the bundled fonts lack (Japanese, Korean, Arabic, ...).
+#include "core/text_limits.hpp"
 #include "core/text.hpp"
 
 #include <windows.h>
@@ -173,8 +174,9 @@ public:
 		return out;
 	}
 
-	TextMetrics measure(const std::string &utf8, const FontSpec &font) override
+	TextMetrics measure(const std::string &input, const FontSpec &font) override
 	{
+		const std::string utf8 = boundTextInput(input);
 		TextMetrics m;
 		Com<IDWriteTextLayout> layout;
 		if (makeLayout(utf8, font, 0, false, layout))
@@ -182,28 +184,41 @@ public:
 		return m;
 	}
 
-	TextRun render(const std::string &utf8, const FontSpec &font, const Color &color, float maxWidth, bool ellipsize, int pad) override
+	TextRun render(const std::string &input, const FontSpec &font, const Color &color, float maxWidth, bool ellipsize, int pad) override
 	{
+		const std::string utf8 = boundTextInput(input);
+		pad = std::clamp(pad, 0, kMaxTextPad);
 		TextRun run;
 		run.pad = pad;
 		Com<IDWriteTextLayout> natural;
 		if (!makeLayout(utf8, font, 0, false, natural))
 			return run;
 		const TextMetrics nm = metricsOf(natural.get());
+		// Ellipsize to the box when asked, and always to the widest run a bitmap may
+		// have (a marquee title too: only pathological metadata gets that wide).
+		const float runCap = static_cast<float>(kMaxTextRunPx - pad * 2 - 2);
+		float limit = ellipsize && maxWidth > 0 && nm.width > maxWidth ? maxWidth : 0.0f;
+		if (nm.width > runCap)
+			limit = limit > 0 ? std::min(limit, runCap) : runCap;
 		Com<IDWriteTextLayout> layout;
 		IDWriteTextLayout *use = natural.get();
-		if (ellipsize && maxWidth > 0 && nm.width > maxWidth) {
-			if (makeLayout(utf8, font, maxWidth, true, layout)) {
-				use = layout.get();
-				run.truncated = true;
-			}
+		if (limit > 0) {
+			if (!makeLayout(utf8, font, limit, true, layout))
+				return run;
+			use = layout.get();
+			run.truncated = true;
 		}
 		run.metrics = metricsOf(use);
 		if (run.truncated)
-			run.metrics.width = std::min(run.metrics.width, maxWidth);
+			run.metrics.width = std::min(run.metrics.width, limit);
 
-		const UINT w = static_cast<UINT>(std::ceil(run.metrics.width)) + pad * 2 + 2;
-		const UINT h = static_cast<UINT>(std::ceil(run.metrics.lineHeight)) + pad * 2;
+		// Checked before any allocation: sizes come from font metrics of untrusted text.
+		const double wd = std::ceil(static_cast<double>(run.metrics.width)) + pad * 2.0 + 2.0;
+		const double hd = std::ceil(static_cast<double>(run.metrics.lineHeight)) + pad * 2.0;
+		if (!(wd >= 1.0 && hd >= 1.0 && wd <= kMaxTextRunPx && hd <= kMaxTextRunPx))
+			return run;
+		const UINT w = static_cast<UINT>(wd);
+		const UINT h = static_cast<UINT>(hd);
 		Com<IWICBitmap> bitmap;
 		if (!wic_ || !d2d_ || FAILED(wic_->CreateBitmap(w, h, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, bitmap.put())) ||
 		    !bitmap)
