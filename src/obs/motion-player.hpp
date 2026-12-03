@@ -9,6 +9,9 @@
 // copies the current frame, cropped and supersampled for the artwork box, into
 // one reusable texture at most 60 times a second (never exceeding OBS's draw cadence).
 //
+// Videos up to 1080p decode in software (far less memory and GPU load than OBS's
+// hardware path for these small loops); larger ones switch to hardware decoding.
+//
 // One child exists per loaded video. It is created on the resolver thread when a video
 // is found and released when another video replaces it, when the release has none, or
 // after kReleaseAfterIdle with no shown playing track; OBS destroys it on its own
@@ -67,6 +70,7 @@ private:
 	void teardown();
 	void deliver(uint64_t serial, const std::optional<MotionAsset> &asset);
 	void releaseIfStillUnwanted(uint64_t serial); // resolver thread
+	void switchToHardwareDecode(obs_source_t *expected); // resolver thread
 	obs_source_t *childRef() const;
 
 	// Configuration (UI thread)
@@ -80,6 +84,7 @@ private:
 	// Shared between threads
 	mutable std::mutex mutex_;
 	obs_source_t *child_ = nullptr;
+	bool childHardware_ = false; // child_ decodes in hardware (only videos larger than 1080p)
 	std::unique_ptr<MotionResolver> resolver_;
 	uint64_t wantedSerial_ = 0;
 	std::string wantedIdentity_;
@@ -100,6 +105,7 @@ private:
 	bool idle_ = true; // no lookup wanted (no playing track, or hidden)
 	std::chrono::steady_clock::time_point idleSince_{}; // when idle_ last became true
 	bool releasePosted_ = false; // the idle release for this idle period was handed to the resolver
+	uint64_t decoderCheckedGeneration_ = ~0ull; // load generation whose video size was checked
 	bool appliedPaused_ = false;
 	uint64_t appliedGeneration_ = ~0ull;
 	std::chrono::steady_clock::time_point lastRestartAt_{};

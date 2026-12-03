@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <thread>
 
 namespace tonearm {
 
@@ -19,6 +20,14 @@ constexpr double kMaxCaptureFps = 60.0; // match the fastest full-motion Apple a
 // decoder is closed and its memory returned. Shorter absences keep it, so a quick scene
 // switch or track gap resumes instantly; after a release the next track reopens it.
 constexpr auto kReleaseAfterIdle = std::chrono::seconds(60);
+// Videos up to this many pixels per frame (1920x1080; Apple's square artwork is 1080 or
+// 1440 wide at Balanced) are decoded in software. OBS's hardware path adds a GPU decoder
+// context and copies every frame back to system memory: for a 1080x1080 H.264 loop it
+// measured about 340 MB more RAM, 250 MB more video memory and more GPU 3D load than
+// software decoding, which costs about 0.3 points of total CPU on the reference PC. The
+// decoded pixels are the same. Larger videos (2160 HEVC at Maximum) switch to hardware
+// decoding once their size is known, so the CPU never decodes 4K.
+constexpr uint64_t kSoftwareDecodeMaxPixels = 1920ull * 1080ull;
 
 // One private OBS media source per loaded video. Creating it opens the file on the
 // calling thread (OBS runs a new source's first update directly), and the last release
@@ -26,7 +35,7 @@ constexpr auto kReleaseAfterIdle = std::chrono::seconds(60);
 // on it: for video sources OBS defers updates to the graphics thread's tick, where
 // closing the previous decoder (joining FFmpeg's thread, freeing the hardware decoder)
 // stalled rendering at every album change.
-obs_source_t *createMediaChild(const std::string &location)
+obs_source_t *createMediaChild(const std::string &location, bool hardwareDecode)
 {
 	obs_data_t *settings = obs_data_create();
 	// OBS's non-local "input" mode treats HLS as a live broadcast and
@@ -41,7 +50,7 @@ obs_source_t *createMediaChild(const std::string &location)
 	obs_data_set_bool(settings, "restart_on_activate", false);
 	obs_data_set_bool(settings, "close_when_inactive", false);
 	obs_data_set_bool(settings, "clear_on_media_end", false);
-	obs_data_set_bool(settings, "hw_decode", true);
+	obs_data_set_bool(settings, "hw_decode", hardwareDecode);
 	obs_data_set_bool(settings, "log_changes", false);
 	obs_source_t *child = obs_source_create_private("ffmpeg_source", "Tonearm animated artwork", settings);
 	obs_data_release(settings);
@@ -183,7 +192,7 @@ void MotionPlayer::deliver(uint64_t serial, const std::optional<MotionAsset> &as
 
 	// A new video: open it in a fresh media source here, on the resolver thread, so a
 	// stale frame can never be shown for this track and nothing blocks the graphics thread.
-	obs_source_t *fresh = createMediaChild(asset->location);
+	obs_source_t *fresh = createMediaChild(asset->location, false);
 	if (!fresh)
 		blog(LOG_WARNING, "[tonearm] animated artwork unavailable: OBS media source could not be created");
 	obs_source_t *old = nullptr;
@@ -191,6 +200,7 @@ void MotionPlayer::deliver(uint64_t serial, const std::optional<MotionAsset> &as
 		std::lock_guard<std::mutex> lock(mutex_);
 		old = child_;
 		child_ = fresh;
+		childHardware_ = false;
 		if (fresh) {
 			loadedPath_ = asset->location;
 			loadedLease_ = MotionCacheLeases::Lease(
@@ -233,6 +243,41 @@ void MotionPlayer::releaseIfStillUnwanted(uint64_t serial)
 	}
 	releaseMediaChild(old);
 	blog(LOG_INFO, "[tonearm] animated artwork idle; decoder released");
+}
+
+// Resolver thread (posted by tick once a software-decoded video turns out to be larger
+// than kSoftwareDecodeMaxPixels). Opens the same video with hardware decoding and swaps
+// it in once it has a first frame, so the artwork never drops back to the still cover.
+void MotionPlayer::switchToHardwareDecode(obs_source_t *expected)
+{
+	std::string path;
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		if (child_ != expected || childHardware_ || loadedPath_.empty())
+			return; // replaced or released since the decision
+		path = loadedPath_;
+	}
+	obs_source_t *fresh = createMediaChild(path, true);
+	if (!fresh)
+		return; // keep decoding in software
+	// Bounded wait for the first decoded frame; resolver shutdown waits at most this long.
+	for (int i = 0; i < 50 && obs_source_get_width(fresh) == 0; ++i)
+		std::this_thread::sleep_for(std::chrono::milliseconds(20));
+	obs_source_t *old = nullptr;
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		if (child_ == expected && !childHardware_ && loadedPath_ == path) {
+			old = child_;
+			child_ = fresh;
+			childHardware_ = true;
+			fresh = nullptr;
+			++loadGeneration_;
+		}
+	}
+	releaseMediaChild(fresh); // not needed after all
+	releaseMediaChild(old);
+	if (old)
+		blog(LOG_INFO, "[tonearm] motion video is larger than 1080p; using hardware decoding");
 }
 
 void MotionPlayer::tick(const MediaSession *session, bool showing, MotionShape preferred, float artworkSize)
@@ -311,6 +356,22 @@ void MotionPlayer::tick(const MediaSession *session, bool showing, MotionShape p
 	obs_source_t *child = childRef();
 	if (!child)
 		return; // nothing loaded (yet, or released)
+
+	// Decoder choice: once a newly loaded video reports its size, a large one moves to
+	// hardware decoding (see kSoftwareDecodeMaxPixels). Only while wanted, so this never
+	// displaces the idle release job.
+	const uint64_t sizeGeneration = loadGeneration_.load();
+	if (activity.lookup && sizeGeneration != decoderCheckedGeneration_) {
+		const uint64_t w = obs_source_get_width(child), h = obs_source_get_height(child);
+		if (w > 0 && h > 0) {
+			decoderCheckedGeneration_ = sizeGeneration;
+			if (w * h > kSoftwareDecodeMaxPixels) {
+				std::lock_guard<std::mutex> lock(mutex_);
+				if (resolver_ && child_ == child && !childHardware_)
+					resolver_->post([this, child] { switchToHardwareDecode(child); });
+			}
+		}
+	}
 
 	const bool wantPaused = !activity.decode;
 	const uint64_t gen = loadGeneration_.load();
