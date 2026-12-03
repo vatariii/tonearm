@@ -28,6 +28,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <thread>
 
@@ -48,6 +49,8 @@ struct Signal {
 	std::set<std::string> mediaDirty;    // app ids needing metadata/artwork refresh
 	std::set<std::string> stateDirty;    // app ids needing playback/timeline refresh
 	bool stop = false;
+	bool demand = true;      // a Tonearm source exists; without one the safety poll parks
+	bool refreshAll = false; // demand came back: re-read every session at once
 
 	void markSessions()
 	{
@@ -145,6 +148,17 @@ public:
 		thread_ = std::thread([this] { run(); });
 	}
 
+	void setDemand(bool on) override
+	{
+		{
+			std::lock_guard<std::mutex> l(signal_->mutex);
+			if (on && !signal_->demand)
+				signal_->refreshAll = true;
+			signal_->demand = on;
+		}
+		signal_->cv.notify_one();
+	}
+
 	void stop() override
 	{
 		{
@@ -203,13 +217,21 @@ private:
 		auto lastSafety = std::chrono::steady_clock::now();
 		for (;;) {
 			bool sessionsDirty = false;
+			bool refreshAll = false;
+			bool demand = true;
 			std::set<std::string> media, state;
 			{
 				std::unique_lock<std::mutex> l(signal_->mutex);
 				auto dirty = [&] {
-					return signal_->sessionsDirty || !signal_->mediaDirty.empty() || !signal_->stateDirty.empty();
+					return signal_->sessionsDirty || signal_->refreshAll || !signal_->mediaDirty.empty() ||
+					       !signal_->stateDirty.empty();
 				};
-				signal_->cv.wait_for(l, std::chrono::seconds(1), [&] { return signal_->stop || dirty(); });
+				// With no Tonearm source, nothing needs the safety refresh: wait for an
+				// event, a source (setDemand) or stop, without periodic wakeups.
+				if (signal_->demand)
+					signal_->cv.wait_for(l, std::chrono::seconds(1), [&] { return signal_->stop || dirty(); });
+				else
+					signal_->cv.wait(l, [&] { return signal_->stop || dirty(); });
 				if (signal_->stop)
 					break;
 				// Coalesce a burst of events into one query round. Only when there is
@@ -224,14 +246,19 @@ private:
 				std::lock_guard<std::mutex> l(signal_->mutex);
 				if (signal_->stop)
 					break;
-				sessionsDirty = signal_->sessionsDirty;
+				sessionsDirty = signal_->sessionsDirty || signal_->refreshAll;
 				signal_->sessionsDirty = false;
+				refreshAll = signal_->refreshAll;
+				signal_->refreshAll = false;
+				demand = signal_->demand;
 				media.swap(signal_->mediaDirty);
 				state.swap(signal_->stateDirty);
 			}
 
 			const auto now = std::chrono::steady_clock::now();
-			const bool safety = now - lastSafety > std::chrono::seconds(2);
+			// The 2 s safety refresh recovers track changes some players (Apple Music)
+			// report without an event. It runs only while a Tonearm source exists.
+			const bool safety = refreshAll || (demand && now - lastSafety > std::chrono::seconds(2));
 			if (!sessionsDirty && media.empty() && state.empty() && !safety)
 				continue;
 			if (safety)
@@ -430,12 +457,18 @@ private:
 		snap.sessions.reserve(entries_.size());
 		for (const auto &kv : entries_)
 			snap.sessions.push_back(kv.second.data);
+		// A refresh that found nothing new publishes nothing: consumers keep their
+		// snapshot and its position extrapolation, and no allocation reaches them.
+		if (lastPublished_ && sameForDisplay(*lastPublished_, snap, Clock::now()))
+			return;
+		lastPublished_ = snap;
 		publish(std::move(snap));
 	}
 
 	std::shared_ptr<Signal> signal_;
 	std::thread thread_;
 	std::map<std::string, Entry> entries_; // provider thread only
+	std::optional<MediaSnapshot> lastPublished_; // provider thread only
 };
 
 } // namespace

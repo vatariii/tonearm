@@ -85,6 +85,7 @@ std::string getJson(const std::string &host, const std::string &path, const std:
 	req.cap = host == "itunes.apple.com" ? 512 * 1024 : 65536;
 	req.resolveMs = req.connectMs = 2500;
 	req.sendMs = req.receiveMs = 4500;
+	req.totalMs = 15000; // a slow-dripping server cannot hold a lookup for long
 	const HttpResult r = httpGet(req, cancelled);
 	if (cancelled)
 		return {};

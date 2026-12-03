@@ -123,7 +123,9 @@ bool fetch(const std::string &url, size_t cap, std::string &body, const std::ato
 	body.clear();
 	if (!appleCdnUrl(url) || cancelled)
 		return false;
-	HttpResult r = httpGet(cdnRequest(url, cap), cancelled);
+	HttpGet req = cdnRequest(url, cap);
+	req.totalMs = 30000; // playlists and small segments; the large MP4 download keeps only per-step limits
+	HttpResult r = httpGet(req, cancelled);
 	if (!r.ok)
 		return false;
 	body = std::move(r.body);

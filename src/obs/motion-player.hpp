@@ -90,6 +90,7 @@ private:
 	std::string requestedKey_;
 	uint64_t seenConfigureGeneration_ = 0;
 	uint64_t serial_ = 0;
+	bool idle_ = true; // no lookup wanted (no playing track, or hidden)
 	bool appliedPaused_ = false;
 	uint64_t appliedGeneration_ = ~0ull;
 	std::chrono::steady_clock::time_point lastRestartAt_{};

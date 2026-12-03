@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "wic_decode.hpp"
+#include "image_bounds.hpp"
 
 #include <windows.h>
 #include <wincodec.h>
 
 #include <algorithm>
 #include <cmath>
+#include <new>
 
 namespace tonearm {
 
@@ -51,23 +53,23 @@ Image decodeWithWic(const std::vector<uint8_t> &bytes, int maxSide)
 	if (FAILED(decoder->GetFrame(0, frame.put())))
 		return {};
 
-	UINT w = 0, h = 0;
-	if (FAILED(frame->GetSize(&w, &h)) || w == 0 || h == 0)
+	UINT srcW = 0, srcH = 0;
+	if (FAILED(frame->GetSize(&srcW, &srcH)))
+		return {};
+	// Refuse absurd dimensions before anything is scaled or allocated: a tiny file can
+	// declare a huge image.
+	const DecodePlan plan = planDecode(srcW, srcH, maxSide);
+	if (!plan.ok)
 		return {};
 
 	IWICBitmapSource *source = frame.p;
 	ComPtr<IWICBitmapScaler> scaler;
-	const UINT longest = std::max(w, h);
-	if (maxSide > 0 && longest > static_cast<UINT>(maxSide)) {
-		const double k = static_cast<double>(maxSide) / longest;
-		const UINT sw = std::max<UINT>(1, static_cast<UINT>(std::lround(w * k)));
-		const UINT sh = std::max<UINT>(1, static_cast<UINT>(std::lround(h * k)));
-		if (SUCCEEDED(factory->CreateBitmapScaler(scaler.put())) &&
-		    SUCCEEDED(scaler->Initialize(frame.p, sw, sh, kHighQualityCubic))) {
-			source = scaler.p;
-			w = sw;
-			h = sh;
-		}
+	if (plan.scale) {
+		// Without a working scaler, fail rather than decode at the full source size.
+		if (FAILED(factory->CreateBitmapScaler(scaler.put())) ||
+		    FAILED(scaler->Initialize(frame.p, plan.width, plan.height, kHighQualityCubic)))
+			return {};
+		source = scaler.p;
 	}
 
 	// Convert straight to premultiplied BGRA, the layout Tonearm uses everywhere.
@@ -77,11 +79,17 @@ Image decodeWithWic(const std::vector<uint8_t> &bytes, int maxSide)
 					 WICBitmapPaletteTypeCustom)))
 		return {};
 
-	Image img(static_cast<int>(w), static_cast<int>(h));
-	const UINT stride = w * 4;
-	if (FAILED(converter->CopyPixels(nullptr, stride, stride * h, img.data())))
+	// plan.width/height <= 4096, so the stride and size fit in UINT (at most 64 MiB).
+	const UINT stride = plan.width * 4u;
+	const UINT size = stride * plan.height;
+	try {
+		Image img(static_cast<int>(plan.width), static_cast<int>(plan.height));
+		if (FAILED(converter->CopyPixels(nullptr, stride, size, img.data())))
+			return {};
+		return img;
+	} catch (const std::bad_alloc &) {
 		return {};
-	return img;
+	}
 }
 
 } // namespace tonearm

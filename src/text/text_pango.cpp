@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pango/Cairo text backend. Used on Linux for tests, headless renders and documentation.
+#include "core/text_limits.hpp"
 #include "core/text.hpp"
 
 #include <cairo.h>
@@ -47,26 +48,45 @@ public:
 		return out;
 	}
 
-	TextMetrics measure(const std::string &utf8, const FontSpec &font) override
+	TextMetrics measure(const std::string &input, const FontSpec &font) override
 	{
+		const std::string utf8 = boundTextInput(input);
 		PangoLayout *layout = makeLayout(utf8, font, 0, false);
 		TextMetrics m = metricsOf(layout);
 		g_object_unref(layout);
 		return m;
 	}
 
-	TextRun render(const std::string &utf8, const FontSpec &font, const Color &color, float maxWidth, bool ellipsize, int pad) override
+	TextRun render(const std::string &input, const FontSpec &font, const Color &color, float maxWidth, bool ellipsize, int pad) override
 	{
+		const std::string utf8 = boundTextInput(input);
+		pad = std::clamp(pad, 0, kMaxTextPad);
 		TextRun run;
 		run.pad = pad;
 		PangoLayout *layout = makeLayout(utf8, font, maxWidth, ellipsize);
 		run.metrics = metricsOf(layout);
+		// Never wider than a bitmap may be, a marquee title included (only
+		// pathological metadata gets that wide): ellipsize to the cap instead.
+		const float runCap = static_cast<float>(kMaxTextRunPx - pad * 2 - 2);
+		if (run.metrics.width > runCap) {
+			g_object_unref(layout);
+			layout = makeLayout(utf8, font, ellipsize && maxWidth > 0 ? std::min(maxWidth, runCap) : runCap, true);
+			run.metrics = metricsOf(layout);
+			run.metrics.width = std::min(run.metrics.width, runCap);
+		}
 		run.truncated = pango_layout_is_ellipsized(layout);
 
 		PangoRectangle ink, logical;
 		pango_layout_get_pixel_extents(layout, &ink, &logical);
-		const int w = static_cast<int>(std::ceil(run.metrics.width)) + pad * 2 + 2;
-		const int h = static_cast<int>(std::ceil(run.metrics.lineHeight)) + pad * 2;
+		// Checked before any allocation: sizes come from font metrics of untrusted text.
+		const double wd = std::ceil(static_cast<double>(run.metrics.width)) + pad * 2.0 + 2.0;
+		const double hd = std::ceil(static_cast<double>(run.metrics.lineHeight)) + pad * 2.0;
+		if (!(wd >= 1.0 && hd >= 1.0 && wd <= kMaxTextRunPx && hd <= kMaxTextRunPx)) {
+			g_object_unref(layout);
+			return run;
+		}
+		const int w = static_cast<int>(wd);
+		const int h = static_cast<int>(hd);
 		cairo_surface_t *surf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
 		cairo_t *cr = cairo_create(surf);
 		cairo_font_options_t *fo = fontOptions();

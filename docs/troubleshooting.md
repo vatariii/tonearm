@@ -77,7 +77,7 @@ Turn off **Scroll long titles**, or turn on **Reduce motion**. Both shorten long
 
 ## Does Tonearm send data anywhere?
 
-No. It makes no network connections, needs no account and stores nothing outside OBS's own scene files.
+Not by default. Tonearm needs no account, and with its default settings it makes no network connections and stores nothing outside OBS's own scene files. The optional **online animated artwork** setting (off by default) looks up the playing album's artwork on Apple's servers over HTTPS and caches the videos on disk; it sends the album and artist, never your audio. Turn it off again and no further lookups are made.
 
 ## Does it work on macOS or Linux?
 

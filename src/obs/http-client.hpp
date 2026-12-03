@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
-// Small synchronous HTTPS GET client for the optional online motion artwork
-// lookup (Windows, WinHTTP). Runs only on the resolver worker thread.
+// Small HTTPS GET client for the optional online motion artwork lookup (Windows,
+// WinHTTP in asynchronous mode). The call blocks its own (worker) thread, but a
+// set `cancelled` flag or the overall deadline aborts any step (DNS, connect,
+// TLS, send, receive) within a few tens of milliseconds.
 //
 // Trust boundary: WinHTTP's automatic redirects are turned off. A redirect is
 // followed only after its target has been resolved and accepted by the same
@@ -26,6 +28,7 @@ struct HttpGet {
 	const wchar_t *headers = nullptr; // extra request headers, CRLF separated
 	std::size_t cap = 64 * 1024;       // maximum body size; larger answers fail
 	int resolveMs = 2500, connectMs = 2500, sendMs = 4500, receiveMs = 4500;
+	int totalMs = 0; // overall deadline for the whole request incl. redirects; 0 = only the per-step limits
 	// When set, the body is streamed here instead of collected; returning false aborts.
 	std::function<bool(const char *data, std::size_t size)> sink;
 };

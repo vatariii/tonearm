@@ -157,19 +157,28 @@ struct TonearmSource {
 	void tick(float seconds)
 	{
 		t += seconds;
+		bool styleChanged = false;
+		bool audioSourceChanged = false;
 		{
+			// Copy what update() left under the lock; act on it after (setStyle and the
+			// audio tap never run while the UI thread could be waiting on this lock).
 			std::lock_guard<std::mutex> lock(pendingMutex);
 			if (hasPending) {
 				style = pendingStyle;
 				policy = pendingPolicy;
-				scene->setStyle(style);
 				hasPending = false;
+				styleChanged = true;
 			}
 			if (pendingAudioSource != audioSource) {
-				AudioTaps::instance().unsubscribe(audioTap);
-				audioTap = 0;
 				audioSource = pendingAudioSource;
+				audioSourceChanged = true;
 			}
+		}
+		if (styleChanged)
+			scene->setStyle(style);
+		if (audioSourceChanged) {
+			AudioTaps::instance().unsubscribe(audioTap); // returns at once; the tap worker detaches
+			audioTap = 0;
 		}
 		// Nothing to do while the source is not shown anywhere (keeps CPU, GPU decoding and the
 		// audio tap idle in game scenes that don't include the overlay), even if a player is

@@ -60,6 +60,12 @@ struct MediaSnapshot {
 };
 
 // Known players. Matching is by substring of the app id, case-insensitive.
+// True when `b` would show exactly what `a` shows at `now`: same provider state,
+// current session, players, statuses, track text and artwork, and a timeline that
+// predicts the same position (within a quarter second) at the same rate. Providers
+// use it to skip publishing a snapshot when a periodic refresh found nothing new.
+bool sameForDisplay(const MediaSnapshot &a, const MediaSnapshot &b, Clock::time_point now);
+
 enum class AppKind { AppleMusic, Spotify, Browser, OtherPlayer };
 AppKind classifyApp(const std::string &appId);
 std::string friendlyAppName(const std::string &appId);

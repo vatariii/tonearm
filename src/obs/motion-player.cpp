@@ -2,6 +2,8 @@
 #include "motion-player.hpp"
 #include "remote-motion-source.hpp"
 
+#include "core/activity.hpp"
+
 #include <obs-module.h>
 #include <graphics/vec4.h>
 
@@ -197,8 +199,15 @@ void MotionPlayer::tick(const MediaSession *session, bool showing, MotionShape p
 		requestedKey_.clear(); // a new resolver: ask again for the current track
 	}
 
+	// Only a shown overlay with a playing (or paused) track looks up, loads and decodes
+	// artwork. With no player, a stopped or closed player, or while hidden, the decoder
+	// pauses (it keeps its frame and memory, so the same album resumes without a reopen)
+	// and nothing new is looked up.
+	const MotionActivity activity = motionActivity(showing, session, pauseWithMusic_);
+
 	// New track (or new preferred shape): ask the resolver. It cancels older work.
-	if (session && session->track.hasMetadata()) {
+	if (activity.lookup) {
+		idle_ = false;
 		const std::string identity = session->track.identity();
 		const MotionQuality requestedQuality = effectiveMotionQuality(quality_.load(), artworkSize);
 		effectiveQuality_.store(requestedQuality);
@@ -228,11 +237,19 @@ void MotionPlayer::tick(const MediaSession *session, bool showing, MotionShape p
 			if (resolver_)
 				resolver_->request(wantedSerial_, q);
 		}
+	} else if (!idle_) {
+		// Gone idle (or hidden): a lookup still running or an answer still on its way
+		// is for a track nobody will see, so it must not load anything. The next
+		// request, when a track plays again, asks afresh (a cache hit for the same album).
+		idle_ = true;
+		requestedKey_.clear();
+		std::lock_guard<std::mutex> lock(mutex_);
+		wantedSerial_ = ++serial_;
+		if (resolver_)
+			resolver_->cancel();
 	}
 
-	// Pause decoding when the music pauses (if asked) and whenever nobody can see it.
-	const bool musicPaused = session && session->status == PlaybackStatus::Paused;
-	const bool wantPaused = !showing || (pauseWithMusic_ && musicPaused);
+	const bool wantPaused = !activity.decode;
 	const uint64_t gen = loadGeneration_.load();
 	if (wantPaused != appliedPaused_ || gen != appliedGeneration_) {
 		const obs_media_state st = obs_source_media_get_state(child);
@@ -245,7 +262,7 @@ void MotionPlayer::tick(const MediaSession *session, bool showing, MotionShape p
 	// Short Apple motion loops should continuously advance even when OBS keeps
 	// reporting PLAYING. Recover from missing loop transitions and rare stalled
 	// decoders without touching the current album's other UI layers.
-	const bool shouldRunVideo = showing && session && (!musicPaused || !pauseWithMusic_);
+	const bool shouldRunVideo = activity.decode;
 	if (shouldRunVideo) {
 		bool loaded = false;
 		{
@@ -410,8 +427,17 @@ gs_texture_t *MotionPlayer::prepare(const std::vector<DrawOp> &ops, const Rect &
 	if (due) {
 		if (!texrender_)
 			texrender_ = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
+		if (!texrender_) {
+			// No capture target (out of video memory or a lost device): show the still
+			// cover instead of a stale frame, and try again on a later frame.
+			haveTexture_ = false;
+			obs_source_release(child);
+			return nullptr;
+		}
 		gs_texrender_reset(texrender_);
-		if (texrender_ && gs_texrender_begin(texrender_, tw, th)) {
+		if (!gs_texrender_begin(texrender_, tw, th)) {
+			haveTexture_ = false; // the held frame may be another size or video; never present it
+		} else {
 			struct vec4 clear;
 			vec4_zero(&clear);
 			gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);

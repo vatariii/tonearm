@@ -16,6 +16,9 @@ public:
 	virtual ~MediaProvider() = default;
 	virtual void start() = 0;
 	virtual void stop() = 0;
+	// Whether any Tonearm source exists. Without one, a provider may park optional
+	// periodic work; when demand returns it must publish a fresh snapshot promptly.
+	virtual void setDemand(bool) {}
 
 	std::shared_ptr<const MediaSnapshot> snapshot() const
 	{

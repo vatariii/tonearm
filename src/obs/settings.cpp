@@ -411,14 +411,15 @@ Style styleFromSettings(obs_data_t *d)
 	Style s = makePreset(preset, layoutFromId(obs_data_get_string(d, "layout")));
 	s.width = static_cast<int>(std::clamp<long long>(obs_data_get_int(d, "width"), 64, 4096));
 	s.height = static_cast<int>(std::clamp<long long>(obs_data_get_int(d, "height"), 32, 4096));
-	s.cornerRadius *= static_cast<float>(obs_data_get_int(d, "corner_radius")) / 100.0f;
-	s.artworkRadius *= static_cast<float>(obs_data_get_int(d, "corner_radius")) / 100.0f;
-	s.surfaceOpacity = static_cast<float>(obs_data_get_int(d, "surface_opacity")) / 100.0f;
+	const float radius = sliderFraction(obs_data_get_int(d, "corner_radius"), kCornerRadiusMaxPercent);
+	s.cornerRadius *= radius;
+	s.artworkRadius *= radius;
+	s.surfaceOpacity = sliderFraction(obs_data_get_int(d, "surface_opacity"), kSurfaceSliderMaxPercent);
 	s.showSurface = s.surfaceOpacity > 0.001f;
-	s.shadowStrength = static_cast<float>(obs_data_get_int(d, "shadow")) / 100.0f;
-	s.backdropBlur = static_cast<float>(obs_data_get_int(d, "blur")) / 100.0f;
-	s.borderOpacity = static_cast<float>(obs_data_get_int(d, "border")) / 100.0f;
-	s.glowStrength = static_cast<float>(obs_data_get_int(d, "glow")) / 100.0f;
+	s.shadowStrength = sliderFraction(obs_data_get_int(d, "shadow"), kSurfaceSliderMaxPercent);
+	s.backdropBlur = sliderFraction(obs_data_get_int(d, "blur"), kSurfaceSliderMaxPercent);
+	s.borderOpacity = sliderFraction(obs_data_get_int(d, "border"), kSurfaceSliderMaxPercent);
+	s.glowStrength = sliderFraction(obs_data_get_int(d, "glow"), kSurfaceSliderMaxPercent);
 	if (s.composition == Composition::Neon)
 		s.progressGlow = std::min(1.0f, s.glowStrength * 1.2f);
 	s.showArtwork = obs_data_get_bool(d, "show_artwork");
@@ -657,7 +658,8 @@ obs_properties_t *buildProperties(PropertiesContext *ctx)
 
 	// --- Surface ------------------------------------------------------------
 	obs_properties_t *surface = obs_properties_create();
-	obs_property_t *p = obs_properties_add_int_slider(surface, "corner_radius", T_("CornerRadius"), 0, 200, 5);
+	obs_property_t *p = obs_properties_add_int_slider(surface, "corner_radius", T_("CornerRadius"), 0,
+							  static_cast<int>(kCornerRadiusMaxPercent), 5);
 	obs_property_int_set_suffix(p, "%");
 	p = obs_properties_add_int_slider(surface, "surface_opacity", T_("SurfaceOpacity"), 0, 100, 1);
 	obs_property_int_set_suffix(p, "%");

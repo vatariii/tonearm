@@ -11,6 +11,12 @@ All notable changes to Tonearm are listed here. The format follows [Keep a Chang
 
 - Surface Opacity now fades the Editorial and Turntable backgrounds too. Before, both presets ignored values between 1% and 99% and only reacted at 0%. Turntable keeps the tonearm's bearing solid while the plinth fades.
 - Editorial no longer loses its album art at 0% Surface Opacity. The background disappears and the cover stays.
+- Showing or hiding a Frequency source, or changing its audio source, no longer makes OBS's video thread wait. Attaching and detaching the audio listener now happens entirely on its own worker.
+- A source with no player, or with a stopped player, no longer keeps decoding its last animated artwork in the background.
+- With online animated artwork turned on, a lookup stuck on a slow or unresponsive server is now cancelled promptly when the track changes, the source is removed or OBS closes, and no lookup can take longer than 15 seconds in total.
+- Corner radius values set above 100% in older scenes (or edited by hand) are applied as set, up to the slider's 200% limit. Opacity, shadow, blur, border and glow values outside 0–100% are clamped.
+- Extremely large or malformed artwork and track titles can no longer use excessive memory: artwork larger than 8192 px a side is ignored, and titles longer than about 4 KB are shortened with an ellipsis. Real covers and long titles are unaffected.
+- Media sessions are no longer refreshed every two seconds while no Tonearm source exists, and a refresh that finds no change no longer reaches the sources.
 
 ## [0.4.0] - 2026-12-01
 
