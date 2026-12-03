@@ -9,6 +9,12 @@
 // copies the current frame, cropped and supersampled for the artwork box, into
 // one reusable texture at most 60 times a second (never exceeding OBS's draw cadence).
 //
+// One child exists per loaded video. It is created on the resolver thread when a video
+// is found and released when another video replaces it, when the release has none, or
+// after kReleaseAfterIdle with no shown playing track; OBS destroys it on its own
+// destruction thread. Opening and closing decoders therefore never runs on the graphics
+// thread, and an overlay without a loaded video holds no decoder memory.
+//
 // Nothing here exists while the feature is off: no child source, no resolver thread,
 // no disk or network access.
 
@@ -60,6 +66,7 @@ public:
 private:
 	void teardown();
 	void deliver(uint64_t serial, const std::optional<MotionAsset> &asset);
+	void releaseIfStillUnwanted(uint64_t serial); // resolver thread
 	obs_source_t *childRef() const;
 
 	// Configuration (UI thread)
@@ -91,6 +98,8 @@ private:
 	uint64_t seenConfigureGeneration_ = 0;
 	uint64_t serial_ = 0;
 	bool idle_ = true; // no lookup wanted (no playing track, or hidden)
+	std::chrono::steady_clock::time_point idleSince_{}; // when idle_ last became true
+	bool releasePosted_ = false; // the idle release for this idle period was handed to the resolver
 	bool appliedPaused_ = false;
 	uint64_t appliedGeneration_ = ~0ull;
 	std::chrono::steady_clock::time_point lastRestartAt_{};

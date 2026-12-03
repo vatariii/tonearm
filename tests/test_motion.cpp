@@ -392,6 +392,58 @@ TEST("resolver: a failing source falls back to no artwork and keeps working")
 	CHECK(d.last().second == "/v/A.mp4");
 }
 
+TEST("resolver: a posted job runs on the resolver thread, ordered after the running delivery")
+{
+	auto *src = new FakeSource;
+	src->available = {"A", "B"};
+	src->block = true;
+	std::mutex m;
+	std::vector<std::string> order;
+	std::thread::id jobThread;
+	MotionResolver r(std::unique_ptr<MotionSource>(src), [&](uint64_t s, const std::optional<MotionAsset> &) {
+		std::lock_guard<std::mutex> lock(m);
+		order.push_back("deliver" + std::to_string(s));
+	});
+	r.request(1, query("A"));
+	CHECK(eventually([&] { return src->calls == 1; })); // A is running (blocked)
+	r.post([&] { std::lock_guard<std::mutex> lock(m); order.push_back("first job"); });
+	r.post([&] {
+		std::lock_guard<std::mutex> lock(m);
+		order.push_back("job");
+		jobThread = std::this_thread::get_id();
+	}); // replaces the first, which never runs
+	src->release();
+	CHECK(eventually([&] { std::lock_guard<std::mutex> lock(m); return order.size() >= 2; }));
+	r.request(2, query("B"));
+	CHECK(eventually([&] { std::lock_guard<std::mutex> lock(m); return order.size() >= 3; }));
+	std::lock_guard<std::mutex> lock(m);
+	CHECK(order.size() == 3);
+	CHECK(order[0] == "deliver1");
+	CHECK(order[1] == "job");
+	CHECK(order[2] == "deliver2");
+	CHECK(jobThread != std::thread::id{} && jobThread != std::this_thread::get_id());
+}
+
+TEST("resolver: a job posted before a request runs first, and a throwing job is contained")
+{
+	auto *src = new FakeSource;
+	src->available = {"A"};
+	std::mutex m;
+	std::vector<std::string> order;
+	MotionResolver r(std::unique_ptr<MotionSource>(src), [&](uint64_t, const std::optional<MotionAsset> &) {
+		std::lock_guard<std::mutex> lock(m);
+		order.push_back("deliver");
+	});
+	r.post([] { throw std::runtime_error("boom"); });
+	std::this_thread::sleep_for(20ms);
+	r.post([&] { std::lock_guard<std::mutex> lock(m); order.push_back("job"); });
+	r.request(1, query("A"));
+	CHECK(eventually([&] { std::lock_guard<std::mutex> lock(m); return order.size() >= 2; }));
+	std::lock_guard<std::mutex> lock(m);
+	CHECK(order[0] == "job");
+	CHECK(order[1] == "deliver");
+}
+
 TEST("resolver: shutting down mid-lookup cancels promptly")
 {
 	auto *src = new FakeSource;

@@ -70,6 +70,12 @@ public:
 	// Forget cached answers (e.g. when the library may have changed).
 	void clearCache();
 
+	// Runs `job` once on the resolver thread, before the next pending lookup and never
+	// at the same time as a lookup or a delivery, so it is ordered with deliveries. Only
+	// the newest posted job is kept; one still waiting is replaced. A job that has not
+	// started when the resolver shuts down is dropped. Jobs must be quick and not throw.
+	void post(std::function<void()> job);
+
 	// Diagnostics for tests.
 	int lookups() const { return lookups_.load(); }
 
@@ -88,6 +94,8 @@ private:
 	bool hasPending_ = false;
 	uint64_t pendingSerial_ = 0;
 	MotionQuery pending_;
+	std::function<void()> job_; // guarded by mutex_
+	bool hasJob_ = false;
 	std::atomic<bool> cancelCurrent_{false};
 	std::string runningKey_;
 
