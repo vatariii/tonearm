@@ -67,7 +67,7 @@ The settings are in **Animated artwork (Experimental)** in the source properties
 | Track changes | The old video is dropped at once (the still cover underneath matches it), then the new one fades in when its first frame is decoded. A stale frame from the previous video is never shown |
 | Next track from the same album | The same video keeps playing without restarting |
 | Music paused | The video is dimmed like the still cover, using a tint so the cover underneath never shows through, and freezes unless *Keep looping* is on |
-| Source not visible in any scene, scene or projector | Decoding is paused and no new videos are looked up or opened, also while a track is playing (since 0.4.1). A lookup already running when the source was hidden may still finish and open its file once. The paused decoder keeps its video memory, so showing the source again resumes without reopening the file |
+| Source not visible in any scene, scene or projector | Decoding is paused and no new videos are looked up or opened, also while a track is playing (since 0.4.1). A lookup already running when the source was hidden may still finish and open its file once. After a minute the paused decoder is closed and its memory freed. Showing the source again reopens the file off OBS's video thread |
 | Feature switched off | The decoder and its thread are destroyed, and the open file is closed |
 | Sample tracks (*Show sample tracks when nothing is playing*) | Still covers only |
 
@@ -124,13 +124,14 @@ These numbers come from OBS Studio 30.0.2 on a 4-core Linux container. It has **
 | Animated artwork switched back off | 30.8 |
 | Animated artwork on, Tonearm not in the live scene | 20.6 |
 
-Decoding that video alone takes about 7% of one core. The rest of the difference is software rendering: OBS's color conversion of each new frame, Tonearm's copy into its artwork texture, and the masked draw. On a graphics card these are small GPU passes, and OBS's media source uses hardware decoding where it's available (D3D11VA on Windows). Memory rose by about 2 MB.
+Decoding that video alone takes about 7% of one core. The rest of the difference is software rendering: OBS's color conversion of each new frame, Tonearm's copy into its artwork texture, and the masked draw. On a graphics card these are small GPU passes. Tonearm decodes videos up to 1080p in software and uses OBS's hardware decoding (D3D11VA or CUDA on Windows) only for larger videos: on Windows, hardware decoding of a 1080p clip measured about +340 MB of process memory and +250 MB of video memory, against about +0.3 percentage points of total CPU for software decoding. Memory rose by about 2 MB.
 
 The design choices that keep the cost down:
 
 - Each Tonearm source creates one private OBS media decoder. A source is not decoded twice merely because its scene is rendered multiple times. Multiple separately configured Tonearm sources can each have their own decoder.
 - Tonearm can copy up to 60 frames per second into one reused cropped texture, never exceeding OBS's render cadence. This preserves the original decoded 24/30/60 FPS motion frames without inventing additional animation. Smart picks the efficient 1080p H.264 stream for compact overlays while retaining high-quality supersampling.
-- No copies happen while the still cover is shown, and decoding is paused while the source is hidden. The paused decoder keeps the video memory it already allocated.
+- No copies happen while the still cover is shown, and decoding is paused while the source is hidden. A decoder that stays paused, or has nothing playing, for a minute is closed and its memory freed.
+- Video files are opened and closed on the lookup thread, so an album change never makes OBS's video thread wait for a decoder to shut down.
 - File lookups run on their own thread, never on OBS's graphics or UI threads.
 
 GPU load, encoder impact and hardware decoding on Windows still need measuring on a real PC (see [Testing](testing.md#animated-artwork)).

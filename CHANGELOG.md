@@ -4,9 +4,15 @@ All notable changes to Tonearm are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- Animated artwork uses much less memory and no longer makes OBS skip frames when the album changes. Videos up to 1080p are decoded in software, which on the test machine cut OBS's added memory from about 495 MB to about 140 MB and its added video memory from about 260 MB to about 10 MB, for a small amount of CPU. Videos larger than 1080p still use hardware decoding, so their peak memory is unchanged.
+- Opening and closing an artwork video now happens off OBS's video thread. Before, every album change made the video thread wait for the old decoder to shut down, which showed up as skipped frames in the stream and recording.
+- A source that has been hidden, or has had nothing playing, for a minute closes its artwork decoder and frees its memory.
+
 ### Fixed
 
-- A source hidden while music is playing now really goes idle. It used to keep looking up and decoding animated artwork, rasterizing and listening to its Frequency audio source until the player stopped, because it waited for a fade-out that a hidden source never shows. Hidden sources now pause decoding, make no new artwork lookups and release the audio tap after its two-second grace period, as documented. The paused decoder keeps its video memory, so showing the source again doesn't reopen the file.
+- A source hidden while music is playing now really goes idle. It used to keep looking up and decoding animated artwork, rasterizing and listening to its Frequency audio source until the player stopped, because it waited for a fade-out that a hidden source never shows. Hidden sources now pause decoding, make no new artwork lookups and release the audio tap after its two-second grace period, as documented. A decoder that stays paused for a minute is closed and its memory freed; showing the source again reopens the file off OBS's video thread.
 - When a hidden source is shown again it is up to date at once. If the same track is still playing, the card stays where it was with its progress, platter and dimming current. If anything changed while it was hidden (another track, new settings, the player closed), the old card is never drawn: the current one appears as a newly shown card would. Frequency bars rise from rest.
 
 - Surface Opacity now fades the Editorial and Turntable backgrounds too. Before, both presets ignored values between 1% and 99% and only reacted at 0%. Turntable keeps the tonearm's bearing solid while the plinth fades.

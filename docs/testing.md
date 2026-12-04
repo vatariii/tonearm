@@ -129,7 +129,7 @@ Run in a portable OBS so an existing installation and its plugins stay untouched
 7. **Closing the player** with each idle behavior: hide, and show a message.
 8. **Long and non-Latin titles**: a long title scrolls; a Japanese or Korean title renders with the Windows fallback font.
 9. **Resizing and scaling**: change width and height, switch every preset and layout, try 125% and 200% Windows display scaling.
-10. **Load**: with the overlay visible, OBS's CPU usage and render time (Stats dock) change by less than a percent and well under a millisecond respectively. With the source in a hidden scene, also while a track plays, Tonearm adds no measurable CPU or GPU decode load (a source with animated artwork keeps its paused decoder's video memory).
+10. **Load**: with the overlay visible, OBS's CPU usage and render time (Stats dock) change by less than a percent and well under a millisecond respectively. With the source in a hidden scene, also while a track plays, Tonearm adds no measurable CPU or GPU decode load (a source with animated artwork closes its paused decoder after a minute).
 11. **Shutdown and restart**: close OBS while music plays; it exits promptly, the log shows `media provider stopped` and the same `Number of memory leaks` as OBS without Tonearm. Restart and the overlay comes back with its settings.
 12. **Hung player**: suspend the player process in Task Manager's details view (or Resource Monitor); OBS keeps rendering, and closes normally.
 
