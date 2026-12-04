@@ -123,13 +123,36 @@ void MotionResolver::clearCache()
 	cache_.clear();
 }
 
+void MotionResolver::post(std::function<void()> job)
+{
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		job_ = std::move(job);
+		hasJob_ = static_cast<bool>(job_);
+	}
+	cv_.notify_all();
+}
+
 void MotionResolver::run()
 {
 	std::unique_lock<std::mutex> lock(mutex_);
 	for (;;) {
-		cv_.wait(lock, [&] { return stop_ || hasPending_; });
+		cv_.wait(lock, [&] { return stop_ || hasPending_ || hasJob_; });
 		if (stop_)
 			return;
+		if (hasJob_) {
+			auto job = std::move(job_);
+			job_ = nullptr;
+			hasJob_ = false;
+			lock.unlock();
+			try {
+				job();
+			} catch (...) {
+				// housekeeping must never take the resolver down
+			}
+			lock.lock();
+			continue;
+		}
 		const uint64_t serial = pendingSerial_;
 		const MotionQuery q = pending_;
 		hasPending_ = false;

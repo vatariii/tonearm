@@ -2,18 +2,77 @@
 
 This page says plainly what has been checked, how, and what still needs a Windows machine. It is updated with each release.
 
-## Status for 0.4.1 (candidate, not released)
+## Status for 0.4.1
 
-0.4.1 is a maintenance candidate: hidden sources go idle while music plays (finding F1 of the 0.4.0 soak), they catch up cleanly when shown again, and the unreleased Surface Opacity fix for Editorial and Turntable. Each line says which build it applies to.
+0.4.1 combines two sets of changes. The reliability fixes: hidden sources go idle and catch up cleanly, Surface Opacity for Editorial and Turntable, and the external audit's findings TA-001 to TA-008. Lighter animated artwork: software decoding up to 1080p, decoders opened and closed off OBS's video thread, and idle decoders released. Each row says which build it applies to.
+
+Native measurements below ran on one PC: Windows 11, i9-14900F, RTX 4070 Ti SUPER, 240 Hz display, portable OBS 33.0.1 (D3D11) at 1920×1080 and 60 fps with x264 recording, the scripted player and local video fixtures.
 
 | Area | Status | How |
 |---|---|---|
-| Unit tests (Linux) | Verified on the candidate source | 154 tests, 11 of them new: the hidden-overlay rule, four cases of a source shown again (another track, same track with current progress, a card that should have gone, Frequency bars from rest) and six of the Frequency tap's two-second grace (`tests/test_scene.cpp`, `tests/test_activity.cpp`) |
-| Unit tests and package on Windows (MSVC, full SMTC provider) | Run by CI on the pull request | See the pull request for the run and the candidate package |
-| Hidden source while a track plays, native OBS | Diagnostic only, not yet on the candidate | A/B over 90 s in portable OBS 33.0.1 with diagnostic clang builds (SMTC stubbed) of 0.4.0's `main` and the F1 fix: GPU decode 1.47% to 0.00%, GPU 3D 12.0% to 0.08%, motion loads while hidden 2 to 0, Frequency tap released 2.0 s after hiding. Showing again resumed artwork and re-attached the tap. Needs repeating on the MSVC candidate |
-| Showing a hidden source again, native OBS | Not yet checked | Covered by unit tests only |
-| 6-hour native soak | Ran on 0.4.0, not on the candidate | See below. A targeted hidden/lifecycle check and a full 6-hour run on the candidate are pending |
-| Real Apple Music, online artwork, live game load | Not yet checked for 0.4.1 | Need the author's PC |
+| Unit tests | Verified | 162 tests, run by CI on Linux and on Windows with MSVC. Also run locally on Windows with llvm-mingw, both plain and under AddressSanitizer and UndefinedBehaviorSanitizer |
+| Windows package (MSVC, full SMTC provider) | Built by CI | The release zip comes from the same workflow. The pull request's build (`tonearm.dll` `ad10cc66`) was used for the rows marked MSVC |
+| All 36 preset and layout combinations | Verified (MSVC) | All nine presets in all four layouts, with still and with animated artwork (72 screenshots), drew a card, and each source's settings read back unchanged. Hiding the source for 70 s, past the idle release, and showing it again brought the card back. Five screenshots fell in the scripted player's five-second "nothing playing" gap, where the card hides by design, and were retaken a few seconds later. An earlier run without the retry is kept with the evidence |
+| Animated artwork cost | Measured | A/B against the reliability build without the performance changes. See [Animated artwork cost](#animated-artwork-cost-in-native-obs-041) |
+| Software decoding worst cases | Measured | Five 1080p videos (all decoded in software) and three animated sources at once. Software decoding costs measurable CPU with three sources (+0.5 pp more than the previous build) and removes the skipped frames. See [Worst cases](#software-decoding-worst-cases-041) |
+| Gaming impact | Measured with a stand-in game | See [Gaming impact](#gaming-impact-041). Not measured in a real game |
+| Hidden source while a track plays | Measured | After more than a minute hidden, the decoder is closed (confirmed in the log). The source then adds about 24 MB of memory and 3 MB of video memory to OBS, 8 MB more than a still overlay; the previous build kept about 395 MB and 226 MB. Showing the source again resumes the artwork |
+| Official MSVC build in native OBS | Verified | The pull request's CI build, two repeats: one animated overlay added about 142 MB of memory, 9 MB of video memory and +0.35 pp CPU with no skipped frames; hidden over a minute, about 23 MB and 3 MB; still artwork about 14 MB. The log showed the hardware switch for the 2160p clip and the idle decoder release. Every session shut down cleanly. This matches the llvm-mingw builds used for the A/B tables |
+| 6-hour native soak | Ran on the reliability changes, not repeated for the performance changes | See [the soak below](#6-hour-native-soak-of-the-041-reliability-changes-2026-12-03). The performance changes were checked with the targeted runs on this page instead. A new long soak is planned before the next feature release |
+| Real Apple Music (live SMTC session), online animated artwork, a real game | Not checked for 0.4.1 | Native runs use the scripted player and local fixtures. Online artwork stays off by default |
+
+### Animated artwork cost in native OBS (0.4.1)
+
+One animated overlay (Smart quality) with a mixed library: 720p to 2160p, H.264, HEVC and VP9, 30 and 60 fps, changing album at 0, 18, 25, 30 and 41 seconds of a repeating 48-second script. Every condition ran in its own fresh OBS process, three repeats in alternating order, 30 s warm-up and a 180 s measure window. Values are medians, as differences from OBS with no plugin in the same run. A difference counts only if it is larger than twice the larger standard deviation. Both builds were compiled with the same toolchain (llvm-mingw, SMTC provider stubbed) so only the code differs.
+
+| Condition | Memory | Video memory | CPU (whole machine) | GPU 3D | Frames OBS skipped (render lag) |
+|---|---|---|---|---|---|
+| Still artwork, either build | +16 MB | +2.5 MB | +0.05 pp | about 0 | 0% |
+| Animated, before | +495 MB | +260 MB | +0.26 pp | +3.9 pp (noisy) | 0.47% |
+| Animated, 0.4.1 | +139 MB | +9 MB | +0.39 pp | +0.34 pp | 0% |
+| Hidden over a minute, before | +395 MB | +226 MB | about 0 | about 0 | 0% |
+| Hidden over a minute, 0.4.1 | +24 MB | +3 MB | about 0 | about 0 | about 0% |
+
+The CPU difference between the two animated builds (+0.13 pp) is within noise. The 2160p HEVC clip in the library still decodes in hardware, so peak memory while it plays is unchanged (about 1 GB for the whole OBS process).
+
+### Software decoding worst cases (0.4.1)
+
+Same method as above, three repeats each.
+
+| Condition | Memory | Video memory | CPU (whole machine) | GPU 3D | Frames OBS skipped | Recording frames skipped |
+|---|---|---|---|---|---|---|
+| Five 1080p videos, before | +450 MB | +260 MB | +0.08 pp | +10.7 pp | 0.17% | 0.18% |
+| Five 1080p videos, 0.4.1 | +112 MB | +10 MB | +0.18 pp | +0.35 pp | 0% | 0% |
+| Three animated sources, mixed library, before | +1311 MB | +777 MB | +0.24 pp | +30.6 pp | 1.36% | 1.47% |
+| Three animated sources, mixed library, 0.4.1 | +419 MB | +29 MB | +0.76 pp | +1.1 pp | 0% | 0% |
+
+With five 1080p videos the CPU difference between the builds is within noise. With three animated sources at once, 0.4.1 uses about 0.5 pp more of the whole processor than the previous build. That is the cost of decoding in software, in exchange for much lower memory, video memory and GPU use and no skipped frames. On a processor with fewer cores the same work is a larger share.
+
+### Gaming impact (0.4.1)
+
+No real game was run. A stand-in game (`gamesim`, in the test harness) renders a heavy shader at 1600×900 with tearing allowed, plus six CPU threads of fixed work per frame. It stays GPU-bound at about 117 FPS, under the display's frame cap. It ran for 180 s while OBS recorded, five conditions, three repeats each, and kept focus throughout. An earlier run of the stand-in was discarded: it hit the driver's 237 FPS cap, so it could not show any overlay cost.
+
+| Condition | Average FPS | Change from OBS alone | 1% low FPS |
+|---|---|---|---|
+| OBS, no plugin | 117.4 | | 97.5 |
+| Still artwork | 117.7 | within noise | 98.1 |
+| Animated Smart, 0.4.1 | 117.2 | −0.2% (within noise) | 97.3 |
+| Animated Maximum, 0.4.1 | 117.0 | −0.3% (within noise) | 96.8 |
+| Animated Smart, before | 116.0 | −1.3% | 95.5 |
+
+During these runs OBS skipped no frames with 0.4.1, and 0.23% with the previous build. Results in your own games depend on the game, its settings and your hardware.
+
+### 6-hour native soak of the 0.4.1 reliability changes (2026-12-03)
+
+The reliability candidate (`tonearm.dll` build `559c773e`, official MSVC CI build) ran for 360 minutes in one OBS process, with the same setup as the 0.4.0 soak below. The verdict was **conditional**, for the same reasons as 0.4.0 and with no regression:
+
+| Area | Result | Notes |
+|---|---|---|
+| Stability | Passed | No crash or hang, clean shutdown, settings restored after a restart |
+| Hidden source and idle gaps | Passed | In targeted runs on the same build: hidden, GPU decode 0% and no artwork loads, and it resumes when shown again. Idle gaps: decode 0% |
+| Animated render cost | Not met (known) | About 1.3% of frames lagged with animated artwork, against 1.6% in 0.4.0. The performance changes in 0.4.1 address this (0% in the A/B above) |
+| Memory, threads and handles | Not met as specified | The same warm-up plateau and baseline-relative growth as 0.4.0, which isolation runs traced to OBS itself |
+| Visual checks | Partial | A harness defect stopped screenshots after 2 h 8 min. They were restored by a targeted rerun on the same build |
 
 ### 6-hour native soak of 0.4.0 (2026-12-02)
 
@@ -129,7 +188,7 @@ Run in a portable OBS so an existing installation and its plugins stay untouched
 7. **Closing the player** with each idle behavior: hide, and show a message.
 8. **Long and non-Latin titles**: a long title scrolls; a Japanese or Korean title renders with the Windows fallback font.
 9. **Resizing and scaling**: change width and height, switch every preset and layout, try 125% and 200% Windows display scaling.
-10. **Load**: with the overlay visible, OBS's CPU usage and render time (Stats dock) change by less than a percent and well under a millisecond respectively. With the source in a hidden scene, also while a track plays, Tonearm adds no measurable CPU or GPU decode load (a source with animated artwork keeps its paused decoder's video memory).
+10. **Load**: with the overlay visible, OBS's CPU usage and render time (Stats dock) change by less than a percent and well under a millisecond respectively. With the source in a hidden scene, also while a track plays, Tonearm adds no measurable CPU or GPU decode load (a source with animated artwork closes its paused decoder after a minute).
 11. **Shutdown and restart**: close OBS while music plays; it exits promptly, the log shows `media provider stopped` and the same `Number of memory leaks` as OBS without Tonearm. Restart and the overlay comes back with its settings.
 12. **Hung player**: suspend the player process in Task Manager's details view (or Resource Monitor); OBS keeps rendering, and closes normally.
 

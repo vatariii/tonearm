@@ -15,7 +15,7 @@ Tonearm is a regular OBS plugin: one DLL and a folder of data files.
 
    The licence, notice, changelog and a copy of this README sit inside `data\obs-plugins\tonearm\`, so nothing is added to the OBS folder itself.
 
-4. Start OBS. **Help → Log Files → View Current Log** should contain a line like `[tonearm] loaded version 0.4.0`.
+4. Start OBS. **Help → Log Files → View Current Log** should contain a line like `[tonearm] loaded version 0.4.1`.
 
 ### Alternative location
 
@@ -53,7 +53,7 @@ Web browsers are ignored unless you tick **Include web browsers** or put the bro
 
 ## Several overlays
 
-You can add more than one Tonearm source, for example a compact bar in your gameplay scene and a vertical card in your "be right back" scene. They share one connection to Windows, so extra sources cost almost nothing while hidden. A hidden source with animated artwork keeps its paused decoder, and the video memory that goes with it, until it is removed or the feature is switched off.
+You can add more than one Tonearm source, for example a compact bar in your gameplay scene and a vertical card in your "be right back" scene. They share one connection to Windows, so extra sources cost almost nothing while hidden. A hidden source with animated artwork closes its paused decoder after a minute and frees the memory that went with it.
 
 ## Sharing a look
 

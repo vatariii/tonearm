@@ -10,12 +10,72 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <thread>
 
 namespace tonearm {
 
 namespace {
 constexpr double kMaxCaptureFps = 60.0; // match the fastest full-motion Apple artwork and 60 FPS OBS canvases
+// After artwork has been unwanted this long (overlay hidden, or no playing track), its
+// decoder is closed and its memory returned. Shorter absences keep it, so a quick scene
+// switch or track gap resumes instantly; after a release the next track reopens it.
+constexpr auto kReleaseAfterIdle = std::chrono::seconds(60);
+// Videos up to this many pixels per frame (1920x1080; Apple's square artwork is 1080 or
+// 1440 wide at Balanced) are decoded in software. OBS's hardware path adds a GPU decoder
+// context and copies every frame back to system memory: for a 1080x1080 H.264 loop it
+// measured about 340 MB more RAM, 250 MB more video memory and more GPU 3D load than
+// software decoding, which costs about 0.3 points of total CPU on the reference PC. The
+// decoded pixels are the same. Larger videos (2160 HEVC at Maximum) switch to hardware
+// decoding once their size is known, so the CPU never decodes 4K.
+constexpr uint64_t kSoftwareDecodeMaxPixels = 1920ull * 1080ull;
+
+// One private OBS media source per loaded video. Creating it opens the file on the
+// calling thread (OBS runs a new source's first update directly), and the last release
+// hands destruction to OBS's destruction thread. Tonearm never calls obs_source_update()
+// on it: for video sources OBS defers updates to the graphics thread's tick, where
+// closing the previous decoder (joining FFmpeg's thread, freeing the hardware decoder)
+// stalled rendering at every album change.
+obs_source_t *createMediaChild(const std::string &location, bool hardwareDecode)
+{
+	obs_data_t *settings = obs_data_create();
+	// OBS's non-local "input" mode treats HLS as a live broadcast and
+	// explicitly DISABLES looping, even for a finite video-on-demand playlist.
+	// Genuine Apple motion artwork is a short VOD loop. FFmpeg accepts an
+	// HTTPS HLS URL as its "local_file" path; this selects OBS's seekable,
+	// looping media-file playback semantics while still fetching over HTTPS.
+	obs_data_set_bool(settings, "is_local_file", true);
+	obs_data_set_string(settings, "local_file", location.c_str());
+	obs_data_set_string(settings, "input", "");
+	obs_data_set_bool(settings, "looping", true);
+	obs_data_set_bool(settings, "restart_on_activate", false);
+	obs_data_set_bool(settings, "close_when_inactive", false);
+	obs_data_set_bool(settings, "clear_on_media_end", false);
+	obs_data_set_bool(settings, "hw_decode", hardwareDecode);
+	obs_data_set_bool(settings, "log_changes", false);
+	obs_source_t *child = obs_source_create_private("ffmpeg_source", "Tonearm animated artwork", settings);
+	obs_data_release(settings);
+	if (!child)
+		return nullptr;
+	obs_source_set_muted(child, true); // motion artwork is silent; never feed the mixer
+	// A private OBS FFmpeg source is NOT automatically considered visible just
+	// because Tonearm renders it with obs_source_video_render(). Without an
+	// explicit showing reference, FFmpeg's media_restart callback refuses
+	// to start it. This matters most for short, finite Apple Music HLS loops.
+	obs_source_inc_showing(child);
+	return child;
 }
+
+// Returns the showing reference taken in createMediaChild and drops Tonearm's own
+// reference. Safe on any thread; the source is destroyed (off the graphics thread)
+// once nobody else holds a reference.
+void releaseMediaChild(obs_source_t *child)
+{
+	if (!child)
+		return;
+	obs_source_dec_showing(child);
+	obs_source_release(child);
+}
+} // namespace
 
 MotionPlayer::~MotionPlayer()
 {
@@ -45,12 +105,9 @@ void MotionPlayer::teardown()
 		wantedIdentity_.clear();
 	}
 	resolver.reset(); // joins the resolver thread (it may be opening media) outside the lock
-	if (child) {
-		// This private media source is a child, not a scene item. We explicitly
-		// hold a showing reference while it exists, so return it exactly once.
-		obs_source_dec_showing(child);
-		obs_source_release(child);
-	}
+	// This private media source is a child, not a scene item. We explicitly
+	// hold a showing reference while it exists, so return it exactly once.
+	releaseMediaChild(child);
 	++loadGeneration_;
 	enabled_ = false;
 }
@@ -68,29 +125,8 @@ void MotionPlayer::configure(const Style &style)
 	if (!want)
 		return;
 
-	obs_data_t *settings = obs_data_create();
-	obs_data_set_bool(settings, "is_local_file", true);
-	obs_data_set_string(settings, "local_file", "");
-	obs_data_set_string(settings, "input", "");
-	obs_data_set_bool(settings, "looping", true);
-	obs_data_set_bool(settings, "restart_on_activate", false);
-	obs_data_set_bool(settings, "close_when_inactive", false);
-	obs_data_set_bool(settings, "clear_on_media_end", false);
-	obs_data_set_bool(settings, "hw_decode", true);
-	obs_data_set_bool(settings, "log_changes", false);
-	obs_source_t *child = obs_source_create_private("ffmpeg_source", "Tonearm animated artwork", settings);
-	obs_data_release(settings);
-	if (!child) {
-		blog(LOG_WARNING, "[tonearm] animated artwork unavailable: OBS media source could not be created");
-		return;
-	}
-	obs_source_set_muted(child, true); // motion artwork is silent; never feed the mixer
-	// A private OBS FFmpeg source is NOT automatically considered visible just
-	// because Tonearm renders it with obs_source_video_render(). Without an
-	// explicit showing reference, FFmpeg's media_restart callback refuses
-	// to start it. This matters most for short, finite Apple Music HLS loops.
-	obs_source_inc_showing(child);
-
+	// The media source itself is created per video, on the resolver thread, when one
+	// is found (deliver). Until then animated artwork costs only the resolver thread.
 	std::unique_ptr<MotionSource> motionSource;
 #ifdef _WIN32
 	if (folder_.empty())
@@ -102,7 +138,6 @@ void MotionPlayer::configure(const Style &style)
 							 [this](uint64_t serial, const std::optional<MotionAsset> &asset) { deliver(serial, asset); });
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
-		child_ = child;
 		resolver_ = std::move(resolver);
 	}
 	// The graphics thread notices the new generation and re-requests the current track.
@@ -121,93 +156,152 @@ obs_source_t *MotionPlayer::childRef() const
 // Resolver thread.
 void MotionPlayer::deliver(uint64_t serial, const std::optional<MotionAsset> &asset)
 {
-	obs_source_t *child = nullptr;
 	std::string identity;
-	bool samePath = false;
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
-		if (serial != wantedSerial_ || !child_)
+		if (serial != wantedSerial_)
 			return; // obsolete answer
-		child = obs_source_get_ref(child_);
 		identity = wantedIdentity_;
-		samePath = asset && asset->location == loadedPath_;
-		if (!asset || !samePath)
-			loadedIdentity_.clear(); // hide the old video before anything else happens
+		if (asset && child_ && asset->location == loadedPath_) {
+			// Same video (another track of the same album): keep it running seamlessly.
+			loadedIdentity_ = identity;
+			lastMissAt_ = {};
+			++loadGeneration_;
+			return;
+		}
+		loadedIdentity_.clear(); // hide the old video before anything else happens
 	}
-	if (!child)
-		return;
 
 	if (!asset) {
-		// No motion artwork for this release: stop decoding entirely.
-		obs_source_media_stop(child);
-		obs_source_output_video(child, nullptr);
-		std::lock_guard<std::mutex> lock(mutex_);
-		if (serial == wantedSerial_)
-			lastMissAt_ = std::chrono::steady_clock::now();
-		loadedPath_.clear();
-		loadedLease_ = {};
-	} else if (samePath) {
-		// Same video (another track of the same album): keep it running seamlessly.
-		std::lock_guard<std::mutex> lock(mutex_);
-		if (serial == wantedSerial_) {
-			loadedIdentity_ = identity;
-			lastMissAt_ = {};
+		// No motion artwork for this release: close the decoder and free its memory.
+		// The next release that has artwork opens a new one, as it would anyway.
+		obs_source_t *old = nullptr;
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			if (serial == wantedSerial_)
+				lastMissAt_ = std::chrono::steady_clock::now();
+			old = child_;
+			child_ = nullptr;
+			loadedPath_.clear();
+			loadedLease_ = {};
+			++loadGeneration_;
 		}
-	} else {
-		// Clear the previous frame so a stale cover can never be shown for this track,
-		// then open the new file. Opening may block briefly; this is not the graphics thread.
-		obs_source_output_video(child, nullptr);
-		obs_data_t *settings = obs_data_create();
-		// OBS's non-local "input" mode treats HLS as a live broadcast and
-		// explicitly DISABLES looping, even for a finite video-on-demand playlist.
-		// Genuine Apple motion artwork is a short VOD loop. FFmpeg accepts an
-		// HTTPS HLS URL as its "local_file" path; this selects OBS's seekable,
-		// looping media-file playback semantics while still fetching over HTTPS.
-		obs_data_set_bool(settings, "is_local_file", true);
-		obs_data_set_string(settings, "local_file", asset->location.c_str());
-		obs_data_set_string(settings, "input", "");
-		obs_source_update(child, settings);
-		obs_data_release(settings);
+		releaseMediaChild(old);
+		return;
+	}
+
+	// A new video: open it in a fresh media source here, on the resolver thread, so a
+	// stale frame can never be shown for this track and nothing blocks the graphics thread.
+	obs_source_t *fresh = createMediaChild(asset->location, false);
+	if (!fresh)
+		blog(LOG_WARNING, "[tonearm] animated artwork unavailable: OBS media source could not be created");
+	obs_source_t *old = nullptr;
+	{
 		std::lock_guard<std::mutex> lock(mutex_);
-		loadedPath_ = asset->location;
-		loadedLease_ = MotionCacheLeases::Lease(
-			MotionCacheLeases::shared(),
-			motionCacheKeyForPath(std::filesystem::path(std::u8string(asset->location.begin(), asset->location.end()))));
-		if (serial == wantedSerial_) {
-			loadedIdentity_ = identity;
-			lastMissAt_ = {};
+		old = child_;
+		child_ = fresh;
+		childHardware_ = false;
+		if (fresh) {
+			loadedPath_ = asset->location;
+			loadedLease_ = MotionCacheLeases::Lease(
+				MotionCacheLeases::shared(),
+				motionCacheKeyForPath(std::filesystem::path(std::u8string(asset->location.begin(), asset->location.end()))));
+			if (serial == wantedSerial_) {
+				loadedIdentity_ = identity;
+				lastMissAt_ = {};
+			}
+		} else {
+			loadedPath_.clear();
+			loadedLease_ = {};
 		}
+		++loadGeneration_;
+	}
+	releaseMediaChild(old);
+	if (fresh)
 		blog(LOG_INFO, "[tonearm] motion asset loaded; source=%s, shape=%s",
 		     asset->location.find("MotionCache") != std::string::npos ? "cached online HLS" :
 		     asset->location.rfind("https://", 0) == 0 ? "online" : "local",
 		     asset->shape == MotionShape::Portrait ? "portrait" : "square");
+}
+
+// Resolver thread (posted by tick after kReleaseAfterIdle without a wanted track).
+void MotionPlayer::releaseIfStillUnwanted(uint64_t serial)
+{
+	obs_source_t *old = nullptr;
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		// A track was wanted again since the decision (tick bumps wantedSerial_ for every
+		// request): keep the decoder; the delivery for that request decides what to show.
+		if (serial != wantedSerial_ || !child_)
+			return;
+		old = child_;
+		child_ = nullptr;
+		loadedIdentity_.clear();
+		loadedPath_.clear();
+		loadedLease_ = {};
+		++loadGeneration_;
 	}
-	++loadGeneration_;
-	obs_source_release(child);
+	releaseMediaChild(old);
+	blog(LOG_INFO, "[tonearm] animated artwork idle; decoder released");
+}
+
+// Resolver thread (posted by tick once a software-decoded video turns out to be larger
+// than kSoftwareDecodeMaxPixels). Opens the same video with hardware decoding and swaps
+// it in once it has a first frame, so the artwork never drops back to the still cover.
+void MotionPlayer::switchToHardwareDecode(obs_source_t *expected)
+{
+	std::string path;
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		if (child_ != expected || childHardware_ || loadedPath_.empty())
+			return; // replaced or released since the decision
+		path = loadedPath_;
+	}
+	obs_source_t *fresh = createMediaChild(path, true);
+	if (!fresh)
+		return; // keep decoding in software
+	// Bounded wait for the first decoded frame; resolver shutdown waits at most this long.
+	for (int i = 0; i < 50 && obs_source_get_width(fresh) == 0; ++i)
+		std::this_thread::sleep_for(std::chrono::milliseconds(20));
+	obs_source_t *old = nullptr;
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		if (child_ == expected && !childHardware_ && loadedPath_ == path) {
+			old = child_;
+			child_ = fresh;
+			childHardware_ = true;
+			fresh = nullptr;
+			++loadGeneration_;
+		}
+	}
+	releaseMediaChild(fresh); // not needed after all
+	releaseMediaChild(old);
+	if (old)
+		blog(LOG_INFO, "[tonearm] motion video is larger than 1080p; using hardware decoding");
 }
 
 void MotionPlayer::tick(const MediaSession *session, bool showing, MotionShape preferred, float artworkSize)
 {
 	if (!enabled_)
 		return;
-	obs_source_t *child = childRef();
-	if (!child)
-		return;
 	const uint64_t configured = configureGeneration_.load();
 	if (configured != seenConfigureGeneration_) {
 		seenConfigureGeneration_ = configured;
 		requestedKey_.clear(); // a new resolver: ask again for the current track
+		releasePosted_ = false;
 	}
 
 	// Only a shown overlay with a playing (or paused) track looks up, loads and decodes
 	// artwork. With no player, a stopped or closed player, or while hidden, the decoder
 	// pauses (it keeps its frame and memory, so the same album resumes without a reopen)
-	// and nothing new is looked up.
+	// and nothing new is looked up. After kReleaseAfterIdle of that, the decoder is
+	// closed and its memory returned (the next track opens a new one).
 	const MotionActivity activity = motionActivity(showing, session, pauseWithMusic_);
 
 	// New track (or new preferred shape): ask the resolver. It cancels older work.
 	if (activity.lookup) {
 		idle_ = false;
+		releasePosted_ = false;
 		const std::string identity = session->track.identity();
 		const MotionQuality requestedQuality = effectiveMotionQuality(quality_.load(), artworkSize);
 		effectiveQuality_.store(requestedQuality);
@@ -242,11 +336,41 @@ void MotionPlayer::tick(const MediaSession *session, bool showing, MotionShape p
 		// is for a track nobody will see, so it must not load anything. The next
 		// request, when a track plays again, asks afresh (a cache hit for the same album).
 		idle_ = true;
+		idleSince_ = std::chrono::steady_clock::now();
 		requestedKey_.clear();
 		std::lock_guard<std::mutex> lock(mutex_);
 		wantedSerial_ = ++serial_;
 		if (resolver_)
 			resolver_->cancel();
+	} else if (!releasePosted_ && std::chrono::steady_clock::now() - idleSince_ >= kReleaseAfterIdle) {
+		// Unwanted for a while: close the decoder on the resolver thread (ordered with
+		// deliveries). It is a no-op if a track was requested again in the meantime.
+		releasePosted_ = true;
+		std::lock_guard<std::mutex> lock(mutex_);
+		if (resolver_ && child_) {
+			const uint64_t serial = wantedSerial_;
+			resolver_->post([this, serial] { releaseIfStillUnwanted(serial); });
+		}
+	}
+
+	obs_source_t *child = childRef();
+	if (!child)
+		return; // nothing loaded (yet, or released)
+
+	// Decoder choice: once a newly loaded video reports its size, a large one moves to
+	// hardware decoding (see kSoftwareDecodeMaxPixels). Only while wanted, so this never
+	// displaces the idle release job.
+	const uint64_t sizeGeneration = loadGeneration_.load();
+	if (activity.lookup && sizeGeneration != decoderCheckedGeneration_) {
+		const uint64_t w = obs_source_get_width(child), h = obs_source_get_height(child);
+		if (w > 0 && h > 0) {
+			decoderCheckedGeneration_ = sizeGeneration;
+			if (w * h > kSoftwareDecodeMaxPixels) {
+				std::lock_guard<std::mutex> lock(mutex_);
+				if (resolver_ && child_ == child && !childHardware_)
+					resolver_->post([this, child] { switchToHardwareDecode(child); });
+			}
+		}
 	}
 
 	const bool wantPaused = !activity.decode;

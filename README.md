@@ -22,7 +22,7 @@
 
 <p align="center">
   <sub>Windows 10 and 11, 64-bit &nbsp;·&nbsp; OBS Studio 30.2 or newer<br>
-  Version 0.4.0 &nbsp;·&nbsp; A&nbsp;zip, no&nbsp;installer &nbsp;·&nbsp; <a href="LICENSE">Free&nbsp;and&nbsp;open&nbsp;source</a></sub>
+  Version 0.4.1 &nbsp;·&nbsp; A&nbsp;zip, no&nbsp;installer &nbsp;·&nbsp; <a href="LICENSE">Free&nbsp;and&nbsp;open&nbsp;source</a></sub>
 </p>
 
 <p align="center">
@@ -147,7 +147,7 @@ Many albums on Apple Music have a moving cover. Turn on **Animated artwork** and
 
 - **Off unless you turn it on.** Track details always come from Windows on your PC. Only with this setting on does Tonearm send the artist and album name to an independent artwork lookup service to find the video.
 - **Cached on your PC.** Each video is downloaded once to `%LOCALAPPDATA%\Tonearm\MotionCache`. The next time the album plays, it starts instantly with no lookup.
-- **Light on the GPU.** *Smart* quality picks a resolution that matches the card's size on screen, instead of decoding 4K for a small overlay.
+- **Light on the GPU and memory.** *Smart* quality picks a resolution that matches the card's size on screen, instead of decoding 4K for a small overlay. Videos up to 1080p are decoded on the CPU, which uses far less memory and video memory than OBS's hardware decoder for a little more CPU, and changing albums no longer makes OBS skip frames in our tests. A source that's hidden or has nothing playing for a minute closes its video and frees the memory.
 - **Never a blank card.** When an album has no motion artwork, or the lookup fails, the still cover stays exactly as it was.
 
 You can also skip the online lookup and point Tonearm at a folder of your own videos. [Animated artwork](docs/animated-artwork.md) explains matching, quality, the cache and privacy.
@@ -192,7 +192,7 @@ The album sleeve stands at the back of the deck, and the record turns in front o
 
 ## Install
 
-1. Download `tonearm-v0.4.0-windows-x64.zip` from the [latest release](https://github.com/vatariii/tonearm/releases/latest). Not the `-pdb` zip, and not the source code archives.
+1. Download `tonearm-v0.4.1-windows-x64.zip` from the [latest release](https://github.com/vatariii/tonearm/releases/latest). Not the `-pdb` zip, and not the source code archives.
 2. Close OBS completely, including from the system tray.
 3. Extract the zip into your OBS folder, usually `C:\Program Files\obs-studio`. It contains an `obs-plugins` and a `data` folder that **merge** into the ones already there; if Windows asks, choose to merge, never to replace.
 4. Start OBS, click **+** under Sources and add **Tonearm Now Playing**.
