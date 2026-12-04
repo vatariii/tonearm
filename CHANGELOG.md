@@ -4,9 +4,13 @@ All notable changes to Tonearm are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-04
+
+Lighter animated artwork, smooth album changes, hidden sources that really go idle, and fixes from an external code audit.
+
 ### Changed
 
-- Animated artwork uses much less memory and no longer makes OBS skip frames when the album changes. Videos up to 1080p are decoded in software, which on the test machine cut OBS's added memory from about 495 MB to about 140 MB and its added video memory from about 260 MB to about 10 MB, for a small amount of CPU. Videos larger than 1080p still use hardware decoding, so their peak memory is unchanged.
+- Animated artwork uses much less memory, and album changes no longer made OBS skip frames in our tests. Videos up to 1080p are decoded in software, which on the test machine cut OBS's added memory from about 495 MB to about 140 MB and its added video memory from about 260 MB to about 10 MB, for a small amount of CPU. Videos larger than 1080p still use hardware decoding, so their peak memory is unchanged.
 - Opening and closing an artwork video now happens off OBS's video thread. Before, every album change made the video thread wait for the old decoder to shut down, which showed up as skipped frames in the stream and recording.
 - A source that has been hidden, or has had nothing playing, for a minute closes its artwork decoder and frees its memory.
 
@@ -14,7 +18,6 @@ All notable changes to Tonearm are listed here. The format follows [Keep a Chang
 
 - A source hidden while music is playing now really goes idle. It used to keep looking up and decoding animated artwork, rasterizing and listening to its Frequency audio source until the player stopped, because it waited for a fade-out that a hidden source never shows. Hidden sources now pause decoding, make no new artwork lookups and release the audio tap after its two-second grace period, as documented. A decoder that stays paused for a minute is closed and its memory freed; showing the source again reopens the file off OBS's video thread.
 - When a hidden source is shown again it is up to date at once. If the same track is still playing, the card stays where it was with its progress, platter and dimming current. If anything changed while it was hidden (another track, new settings, the player closed), the old card is never drawn: the current one appears as a newly shown card would. Frequency bars rise from rest.
-
 - Surface Opacity now fades the Editorial and Turntable backgrounds too. Before, both presets ignored values between 1% and 99% and only reacted at 0%. Turntable keeps the tonearm's bearing solid while the plinth fades.
 - Editorial no longer loses its album art at 0% Surface Opacity. The background disappears and the cover stays.
 - Showing or hiding a Frequency source, or changing its audio source, no longer makes OBS's video thread wait. Attaching and detaching the audio listener now happens entirely on its own worker.
@@ -134,7 +137,8 @@ Internal preview, never published as a GitHub release. Everything below ships in
 - Bundled Inter, IBM Plex and EB Garamond fonts (SIL OFL 1.1).
 - `tonearm-render`, a headless renderer for documentation images, and a scripted test player (`TONEARM_SCRIPTED_MEDIA=1`).
 
-[Unreleased]: https://github.com/vatariii/tonearm/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/vatariii/tonearm/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/vatariii/tonearm/releases/tag/v0.4.1
 [0.4.0]: https://github.com/vatariii/tonearm/releases/tag/v0.4.0
 [0.3.1]: https://github.com/vatariii/tonearm/releases/tag/v0.3.1
 [0.3.0]: https://github.com/vatariii/tonearm/releases/tag/v0.3.0
