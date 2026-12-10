@@ -48,7 +48,7 @@ int cutImages(const std::vector<DrawOp> &ops)
 TEST("collection: preset ids are appended, round-trip, and unknown ids fall back")
 {
 	const auto &list = presetList();
-	CHECK(list.size() == 9);
+	CHECK(list.size() == 10); // Arcade (test_arcade.cpp) is appended after these nine
 	const char *order[] = {"glass", "minimal", "neon", "editorial", "turntable", "apex", "halo", "frequency", "chromatic"};
 	for (size_t i = 0; i < 9 && i < list.size(); ++i)
 		CHECK(std::string(list[i].id) == order[i]);

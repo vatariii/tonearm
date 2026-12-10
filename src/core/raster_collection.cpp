@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "raster_collection.hpp"
 
+#include "pixel_art.hpp"
 #include "shapes.hpp"
 
 #include <algorithm>
@@ -276,11 +277,200 @@ void chromaticCard(Image &card, const Style &s, const LayerSet &set, float u)
 	(void)u;
 }
 
+
+// ---------------------------------------------------------------------------
+// Arcade: a plum panel with a pixel-step silhouette, dithered light and an inset
+// bevel, all in whole multiples of the HUD pixel (Layout::pixelUnit).
+
+struct ArcadeTones {
+	Color base, glow, sheen;
+};
+
+ArcadeTones arcadeTones(const Style &s, const LayerSet &set)
+{
+	ArcadeTones t{scarlet::plum(), scarlet::crimson(), scarlet::violet()};
+	if (s.arcadeTheme == ArcadeTheme::Album && set.palette.valid) {
+		// The cover's own color, kept as dark and quiet as the Scarlet panel.
+		Oklch d = lchOf(set.palette.dominant);
+		d.L = std::clamp(d.L, 0.15f, 0.2f);
+		d.C = std::min(d.C, 0.045f);
+		t.base = fromLch(d).mix(scarlet::plum(), 0.3f);
+		Oklch g = lchOf(set.accent);
+		g.L = 0.44f;
+		g.C = std::min(g.C, 0.12f);
+		t.glow = fromLch(g);
+		Oklch v = lchOf(set.palette.secondary);
+		v.L = 0.36f;
+		v.C = std::min(v.C, 0.07f);
+		t.sheen = fromLch(v);
+	} else if (s.arcadeTheme == ArcadeTheme::Custom) {
+		Oklch g = lchOf(s.accentColor);
+		g.L = 0.44f;
+		g.C = std::min(g.C, 0.13f);
+		t.glow = fromLch(g);
+	}
+	return t;
+}
+
+// Source-over of a straight color onto one premultiplied pixel.
+void blendPx(Image &img, int x, int y, const Color &c, float alpha = 1.0f)
+{
+	if (x < 0 || y < 0 || x >= img.width() || y >= img.height())
+		return;
+	const float a = std::clamp(c.a * alpha, 0.0f, 1.0f);
+	if (a <= 0)
+		return;
+	uint8_t *p = img.row(y) + x * 4;
+	const float src[4] = {c.b * a * 255.0f, c.g * a * 255.0f, c.r * a * 255.0f, a * 255.0f};
+	for (int ch = 0; ch < 4; ++ch)
+		p[ch] = static_cast<uint8_t>(std::clamp(src[ch] + p[ch] * (1.0f - a), 0.0f, 255.0f) + 0.5f);
+}
+
+// A rectangle whose corners are cut in two whole-pixel steps of `step`.
+struct Stepped {
+	float x, y, w, h, step;
+	bool inside(float px, float py) const
+	{
+		const float dx = px - x, dy = py - y;
+		if (dx < 0 || dy < 0 || dx >= w || dy >= h)
+			return false;
+		const float ex = std::min(dx, w - 1 - dx), ey = std::min(dy, h - 1 - dy);
+		return !((ex < 2 * step && ey < step) || (ex < step && ey < 2 * step));
+	}
+};
+
+void arcadeCard(Image &card, const Style &s, const LayerSet &set, float u)
+{
+	const int W = card.width(), H = card.height();
+	const float P = std::max(1.0f, set.layout.pixelUnit);
+	const ArcadeTones t = arcadeTones(s, set);
+	card.fill(t.base);
+	// Light in pixel-art terms: a low crimson glow and a violet sheen from the upper
+	// right, each a few flat levels joined by a 4x4 ordered dither in HUD pixels.
+	const float glowTop = H * 0.45f;
+	for (int y = 0; y < H; ++y) {
+		for (int x = 0; x < W; ++x) {
+			const int cx = static_cast<int>(x / P), cy = static_cast<int>(y / P);
+			const float b = pixelart::bayer4(cx, cy);
+			if (y >= glowTop) {
+				const float g = (y - glowTop) / std::max(1.0f, H - glowTop);
+				const float level = std::floor(std::clamp(g * g * 3.0f + b, 0.0f, 3.0f));
+				if (level > 0)
+					blendPx(card, x, y, t.glow, 0.075f * level);
+			}
+			const float dx = (W - x) / std::max(1.0f, W * 0.45f), dy = y / std::max(1.0f, H * 0.9f);
+			const float r = std::sqrt(dx * dx + dy * dy);
+			if (r < 1.0f) {
+				const float level = std::floor(std::clamp((1.0f - r) * 2.0f + b, 0.0f, 2.0f));
+				if (level > 0)
+					blendPx(card, x, y, t.sheen, 0.07f * level);
+			}
+		}
+	}
+	(void)u;
+}
+
+void arcadeMask(Image &card, const Layout &L)
+{
+	const float P = std::max(1.0f, L.pixelUnit);
+	const Stepped shape{0, 0, static_cast<float>(card.width()), static_cast<float>(card.height()), 2 * P};
+	for (int y = 0; y < card.height(); ++y) {
+		uint8_t *p = card.row(y);
+		for (int x = 0; x < card.width(); ++x, p += 4)
+			if (!shape.inside(x + 0.5f, y + 0.5f))
+				p[0] = p[1] = p[2] = p[3] = 0;
+	}
+}
+
+// Rim, bevel, inset frame, the cover's well and two quiet motes.
+void arcadeFrame(Image &card, const Style &s, const LayerSet &set)
+{
+	const Layout &L = set.layout;
+	const float P = std::max(1.0f, L.pixelUnit);
+	const int W = card.width(), H = card.height();
+	const float k = std::clamp(s.borderOpacity, 0.0f, 1.0f);
+	const Stepped shape{0, 0, static_cast<float>(W), static_cast<float>(H), 2 * P};
+	const Color rim = Color::hex("#07040a");
+	const Color hi = scarlet::rose(), lo = Color{0, 0, 0, 1}, inset = scarlet::wine();
+	auto in = [&](float x, float y) { return shape.inside(x + 0.5f, y + 0.5f); };
+	for (int y = 0; y < H; ++y) {
+		for (int x = 0; x < W; ++x) {
+			if (!in(x, y))
+				continue;
+			const bool edge1 = !in(x - P, y) || !in(x + P, y) || !in(x, y - P) || !in(x, y + P);
+			if (edge1) {
+				blendPx(card, x, y, rim, 0.92f);
+				continue;
+			}
+			const bool topLeft2 = !in(x, y - 2 * P) || !in(x - 2 * P, y);
+			const bool botRight2 = !in(x, y + 2 * P) || !in(x + 2 * P, y);
+			if (topLeft2) {
+				blendPx(card, x, y, hi, 0.42f * k);
+				continue;
+			}
+			if (botRight2) {
+				blendPx(card, x, y, lo, 0.5f * k);
+				continue;
+			}
+			const bool ring4 = !in(x - 4 * P, y) || !in(x + 4 * P, y) || !in(x, y - 4 * P) || !in(x, y + 4 * P);
+			const bool ring3 = !in(x - 3 * P, y) || !in(x + 3 * P, y) || !in(x, y - 3 * P) || !in(x, y + 3 * P);
+			if (ring4 && !ring3)
+				blendPx(card, x, y, inset, 0.85f * k);
+		}
+	}
+
+	if (L.artVisible) {
+		// The well: a dark recess two HUD pixels wide (it shows through the cover's cut
+		// corner cells), with a raised bevel around it: gold light above, wine below.
+		const Rect a = localRect(L.art, L.card);
+		const Stepped well{a.x - 2 * P, a.y - 2 * P, a.w + 4 * P, a.h + 4 * P, P};
+		const Stepped outer{a.x - 3 * P, a.y - 3 * P, a.w + 6 * P, a.h + 6 * P, P};
+		const int x0 = std::max(0, static_cast<int>(outer.x)), y0 = std::max(0, static_cast<int>(outer.y));
+		const int x1 = std::min(W, static_cast<int>(outer.x + outer.w)), y1 = std::min(H, static_cast<int>(outer.y + outer.h));
+		for (int y = y0; y < y1; ++y) {
+			for (int x = x0; x < x1; ++x) {
+				const float px = x + 0.5f, py = y + 0.5f;
+				if (well.inside(px, py)) {
+					blendPx(card, x, y, Color::hex("#060308"));
+				} else if (outer.inside(px, py)) {
+					const bool upper = py < a.y || (px < a.x && py < a.y + a.h);
+					blendPx(card, x, y, upper ? scarlet::gold() : scarlet::wine(), upper ? 0.38f * k + 0.1f : 0.75f);
+				}
+			}
+		}
+	}
+
+	// Two four-point motes in the margins, fixed in place (never animated, never audio).
+	auto mote = [&](float cx, float cy, float alpha) {
+		const int x = static_cast<int>(std::round(cx)), y = static_cast<int>(std::round(cy)), p = static_cast<int>(P);
+		for (int dy = 0; dy < p; ++dy)
+			for (int dx = 0; dx < p; ++dx) {
+				blendPx(card, x + dx, y + dy, scarlet::gold(), alpha);
+				blendPx(card, x + dx - p, y + dy, scarlet::gold(), alpha * 0.45f);
+				blendPx(card, x + dx + p, y + dy, scarlet::gold(), alpha * 0.45f);
+				blendPx(card, x + dx, y + dy - p, scarlet::gold(), alpha * 0.45f);
+				blendPx(card, x + dx, y + dy + p, scarlet::gold(), alpha * 0.45f);
+			}
+	};
+	const float m = std::floor(7 * P);
+	if (W > 60 * P && H > 20 * P) {
+		mote(W - m - P, m * 0.8f, 0.55f);
+		if (L.artVisible) {
+			const Rect a = localRect(L.art, L.card);
+			if (a.bottom() + 9 * P < H)
+				mote(a.right() + 4 * P, a.bottom() + 4 * P, 0.35f);
+			else if (s.layout == LayoutMode::Square || s.layout == LayoutMode::Vertical)
+				mote(a.right() + 5 * P, a.y + 2 * P, 0.35f);
+		}
+	}
+}
+
 } // namespace
 
 bool isCollection(Composition c)
 {
-	return c == Composition::Apex || c == Composition::Halo || c == Composition::Frequency || c == Composition::Chromatic;
+	return c == Composition::Apex || c == Composition::Halo || c == Composition::Frequency || c == Composition::Chromatic ||
+	       c == Composition::Arcade;
 }
 
 void tuneCollectionAccent(const Style &s, LayerSet &set)
@@ -313,6 +503,15 @@ void tuneCollectionAccent(const Style &s, LayerSet &set)
 			a.L = std::clamp(a.L, 0.72f, 0.82f);
 		} else {
 			a = {0.86f, 0.02f, 2.5f};
+		}
+		break;
+	case Composition::Arcade:
+		// Album theme: the cover's accent as warm lamp light, never neon.
+		if (a.C > 0.035f) {
+			a.C = std::clamp(a.C, 0.07f, 0.15f);
+			a.L = std::clamp(a.L, 0.7f, 0.8f);
+		} else {
+			a = {0.8f, 0.07f, 0.35f}; // monochrome covers: Scarlet's rose
 		}
 		break;
 	case Composition::Chromatic: {
@@ -372,6 +571,9 @@ void paintCollectionCard(Image &card, const Style &s, const DisplayContent &c, c
 	case Composition::Chromatic:
 		chromaticCard(card, s, set, u);
 		break;
+	case Composition::Arcade:
+		arcadeCard(card, s, set, u);
+		break;
 	default:
 		break;
 	}
@@ -380,6 +582,10 @@ void paintCollectionCard(Image &card, const Style &s, const DisplayContent &c, c
 
 void maskCollectionCard(Image &card, const Layout &L)
 {
+	if (L.pixelUnit > 0) {
+		arcadeMask(card, L);
+		return;
+	}
 	if (L.cardShape.empty()) {
 		applyRoundedMask(card, L.cardRadius);
 		return;
@@ -394,6 +600,10 @@ void maskCollectionCard(Image &card, const Layout &L)
 void strokeCollectionCard(Image &card, const Style &s, const LayerSet &set, float u)
 {
 	const Layout &L = set.layout;
+	if (s.composition == Composition::Arcade) {
+		arcadeFrame(card, s, set);
+		return;
+	}
 	if (s.borderOpacity <= 0 || (s.composition == Composition::Halo && s.variant == 1))
 		return;
 	const float h = static_cast<float>(card.height());

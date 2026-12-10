@@ -3,6 +3,7 @@
 #include "raster_collection.hpp"
 
 #include "motion.hpp"
+#include "pixel_font.hpp"
 #include "turntable.hpp"
 
 #include <algorithm>
@@ -503,7 +504,9 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 			maskHalfPlanes(art, artOrigin, L.artCuts, 2);
 		// With animated artwork on, the scrim and edge stroke are also kept as their own
 		// layer, drawn over the video so text contrast and the preset's edge survive.
-		const bool overlay = wantsMotion(s) && !set->placeholder;
+		// Arcade keeps its frame on the surface and pixelates the cover itself on the GPU,
+		// so nothing has to be drawn over the video.
+		const bool overlay = wantsMotion(s) && !set->placeholder && comp != Composition::Arcade;
 		Image ov;
 		if (overlay) {
 			ov = Image(static_cast<int>(inLayer.w), static_cast<int>(inLayer.h));
@@ -659,6 +662,27 @@ TimeLayers rasterizeTimes(const Style &s, const LayerSet &set, int elapsedSec, i
 		li.id = nextImageId();
 		return li;
 	};
+	if (s.composition == Composition::Arcade) {
+		// Tonearm's pixel numerals at a whole-pixel scale, with a one-pixel shadow so the
+		// readout holds over bright gameplay behind a translucent panel.
+		const int k = pixelfont::scaleFor(L.unit);
+		auto pixel = [&](const TextBox &box, const std::string &str) {
+			LayerImage li;
+			Image img = pixelfont::render(str, k, set.timeColor, Color{0.02f, 0.01f, 0.03f, 0.85f});
+			const float w = static_cast<float>(img.width()), h = static_cast<float>(img.height());
+			const float x = box.align == TextAlign::Right ? box.rect.right() - (w - k) : box.rect.x;
+			li.dst = {std::round(x), std::round(box.rect.y), w, h};
+			li.box = box.rect;
+			li.image = share(std::move(img));
+			li.id = nextImageId();
+			return li;
+		};
+		if (L.elapsed.visible)
+			t.elapsed = pixel(L.elapsed, formatTime(elapsedSec, false));
+		if (L.remaining.visible)
+			t.remaining = pixel(L.remaining, formatTime(remainingSec, true));
+		return t;
+	}
 	if (isCollection(s.composition)) {
 		// The collection layouts place and align each label themselves.
 		auto aligned = [&](const TextBox &box, const std::string &str) {

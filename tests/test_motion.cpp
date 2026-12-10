@@ -716,7 +716,9 @@ TEST("mask: video stays inside the artwork area in every preset and layout")
 			if (m.featherEdge == 1) {
 				const int x = static_cast<int>(m.box.right()) - 1, y = static_cast<int>(m.box.cy());
 				const uint8_t *a = still.row(y) + x * 4, *b = moving.row(y) + x * 4;
-				CHECK_MSG(std::abs(a[0] - b[0]) + std::abs(a[1] - b[1]) + std::abs(a[2] - b[2]) < 12, where + ": feather edge");
+				// Separate rasters differ by card grain (seeded per layer serial), so use the same
+				// per-channel allowance as the fallback comparison above.
+				CHECK_MSG(std::max({std::abs(a[0] - b[0]), std::abs(a[1] - b[1]), std::abs(a[2] - b[2])}) <= 8, where + ": feather edge");
 			}
 		}
 	}

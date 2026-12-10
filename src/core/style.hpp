@@ -33,7 +33,7 @@ constexpr float stagger = 50;
 } // namespace tokens
 
 // Appended only: serialized ids, not these values, identify presets, but keep the order stable anyway.
-enum class Composition { Glass, Minimal, Neon, Editorial, Turntable, Apex, Halo, Frequency, Chromatic };
+enum class Composition { Glass, Minimal, Neon, Editorial, Turntable, Apex, Halo, Frequency, Chromatic, Arcade };
 enum class LayoutMode { CompactHorizontal, ExpandedHorizontal, Square, Vertical };
 enum class TimeDisplay { Hidden, Elapsed, Remaining, Both };
 enum class PausedBehavior { Keep, Dim, HideAfterDelay };
@@ -43,6 +43,12 @@ enum class ArtworkMode { Static, AnimatedWhenAvailable };
 enum class MotionOrientation { Automatic, Square, Portrait };
 enum class MotionQuality { Balanced, Maximum, Smart };
 enum class MotionPause { WithMusic, KeepLooping };
+
+// Arcade only. Serialized by the ids in arcadeArtId() and friends, never by value.
+enum class ArcadeArt { Original, Pixelated, Palette };   // how the cover (still and animated) is drawn
+enum class ArcadeDetail { Fine, Classic, Chunky };        // pixel grid density (about 96 / 64 / 40 cells across)
+enum class ArcadeTheme { Scarlet, Album, Custom };        // fixed Scarlet palette, artwork-derived, or the custom accent
+enum class ArcadeCadence { Native, Retro12 };             // animated covers at their own rate or held at 12 fps
 
 struct Style {
 	std::string presetId = "glass";
@@ -112,6 +118,13 @@ struct Style {
 	float meterSmoothing = 0.5f;              // 0..1, longer release at higher values
 	bool meterPeaks = true;                   // peak markers that hold and fall back
 
+	// Arcade only: the live pixel treatment of the cover and the color theme.
+	ArcadeArt arcadeArt = ArcadeArt::Pixelated;
+	ArcadeDetail arcadeDetail = ArcadeDetail::Classic;
+	bool arcadeDither = false;                // ordered dithering, palette mode only
+	ArcadeCadence arcadeCadence = ArcadeCadence::Native;
+	ArcadeTheme arcadeTheme = ArcadeTheme::Scarlet;
+
 	// Design studies (tonearm-render --variant). 0 is the shipped design.
 	int variant = 0;
 
@@ -135,7 +148,7 @@ struct PresetInfo {
 const std::vector<PresetInfo> &presetList();
 
 // Returns the preset with the given id ("glass", "minimal", "neon", "editorial", "turntable",
-// "apex", "halo", "frequency", "chromatic").
+// "apex", "halo", "frequency", "chromatic", "arcade").
 // Unknown ids return Glass.
 Style makePreset(const std::string &id, LayoutMode layout);
 
@@ -146,6 +159,28 @@ const char *layoutId(LayoutMode m);
 LayoutMode layoutFromId(const std::string &id);
 const char *compositionId(Composition c);
 Composition compositionFromId(const std::string &id);
+
+// Arcade setting ids. Unknown or empty ids fall back to the defaults (Pixelated,
+// Classic, Scarlet, Native), so hand-edited or older settings never fail.
+const char *arcadeArtId(ArcadeArt a);
+ArcadeArt arcadeArtFromId(const std::string &id);
+const char *arcadeDetailId(ArcadeDetail d);
+ArcadeDetail arcadeDetailFromId(const std::string &id);
+const char *arcadeThemeId(ArcadeTheme t);
+ArcadeTheme arcadeThemeFromId(const std::string &id);
+const char *arcadeCadenceId(ArcadeCadence c);
+ArcadeCadence arcadeCadenceFromId(const std::string &id);
+
+// Arcade's Scarlet palette (straight sRGB).
+namespace scarlet {
+inline Color plumDeep() { return Color::hex("#120b15"); }
+inline Color plum() { return Color::hex("#1c1220"); }
+inline Color violet() { return Color::hex("#4a3060"); }
+inline Color wine() { return Color::hex("#5e1a30"); }
+inline Color crimson() { return Color::hex("#b3303f"); }
+inline Color rose() { return Color::hex("#e47f86"); }
+inline Color gold() { return Color::hex("#f1c27d"); }
+} // namespace scarlet
 
 // The surface sliders (Corner Radius 0-200 %, Surface Opacity, Shadow, Blur, Border
 // and Glow 0-100 %) as fractions. Settings can also arrive from an imported preset,

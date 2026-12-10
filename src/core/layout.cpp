@@ -191,7 +191,8 @@ Layout computeLayoutUnchecked(const Style &s, const LayoutContent &content)
 	const bool art = s.showArtwork && c.hasArtwork;
 	const Composition comp = s.composition;
 
-	if (comp == Composition::Apex || comp == Composition::Halo || comp == Composition::Frequency || comp == Composition::Chromatic) {
+	if (comp == Composition::Apex || comp == Composition::Halo || comp == Composition::Frequency || comp == Composition::Chromatic ||
+	    comp == Composition::Arcade) {
 		layoutCollection(L, s, c);
 		return L;
 	}

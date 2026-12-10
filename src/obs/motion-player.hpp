@@ -80,6 +80,7 @@ private:
 	MotionPause pause_ = MotionPause::WithMusic;
 	std::atomic<bool> enabled_{false};
 	std::atomic<bool> pauseWithMusic_{true};
+	std::atomic<double> cadenceFps_{0.0}; // Arcade 12 fps: copy frames on a fixed grid; 0 = native rate
 
 	// Shared between threads
 	mutable std::mutex mutex_;

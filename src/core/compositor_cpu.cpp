@@ -2,10 +2,12 @@
 #include "compositor_cpu.hpp"
 
 #include "motion.hpp"
+#include "pixel_art.hpp"
 #include "shapes.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace tonearm {
 
@@ -60,8 +62,94 @@ static void drawRotatedImageOp(Image &target, const DrawOp &op)
 	}
 }
 
+// Arcade's pixel-art cover: mirrors pixel_art() in tonearm.effect. `sample` returns the
+// premultiplied BGRA (0..255) of the source at a canvas point, the way the GPU's
+// bilinear fetch would; `texelsWide` is how many source texels span the op's dst.
+// Per-cell colors are computed once per call (this is the reference path, not the
+// per-frame one).
+template <typename Sample, typename Coverage, typename Finish>
+static void drawPixelArt(Image &target, const DrawOp &op, float texelsWide, Sample sample, Coverage coverage, Finish finish)
+{
+	pixelart::Grid g;
+	g.rect = op.pixelRect;
+	g.cells = op.pixelCells;
+	g.mode = op.pixelMode;
+	g.dither = op.pixelDither;
+	g.notch = op.pixelNotch;
+	g.dissolve = op.dissolve;
+	g.invert = op.dissolveInvert;
+	const int n = g.cells;
+	const float cs = g.rect.w / n;
+	std::vector<float> cell;
+	if (g.mode >= 1) {
+		const int taps = pixelart::taps(cs * texelsWide / op.dst.w);
+		cell.assign(static_cast<size_t>(n) * n * 4, 0.0f);
+		for (int cy = 0; cy < n; ++cy)
+			for (int cx = 0; cx < n; ++cx) {
+				float acc[4] = {0, 0, 0, 0};
+				for (int j = 0; j < taps; ++j)
+					for (int i = 0; i < taps; ++i) {
+						float c[4];
+						sample(g.rect.x + (cx + (i + 0.5f) / taps) * cs, g.rect.y + (cy + (j + 0.5f) / (float)taps) * cs, c);
+						for (int k = 0; k < 4; ++k)
+							acc[k] += c[k];
+					}
+				float *out = &cell[(static_cast<size_t>(cy) * n + cx) * 4];
+				for (int k = 0; k < 4; ++k)
+					out[k] = acc[k] / (taps * taps);
+				if (g.mode == 2 && out[3] > 0.002f * 255.0f) {
+					const float b = pixelart::bayer4(cx, cy);
+					for (int k = 0; k < 3; ++k)
+						out[k] = pixelart::quantize(out[k] / out[3], b, g.dither) * out[3];
+				}
+			}
+	}
+	const int x0 = std::max(0, static_cast<int>(std::floor(op.dst.x)));
+	const int y0 = std::max(0, static_cast<int>(std::floor(op.dst.y)));
+	const int x1 = std::min(target.width(), static_cast<int>(std::ceil(op.dst.right())));
+	const int y1 = std::min(target.height(), static_cast<int>(std::ceil(op.dst.bottom())));
+	for (int y = y0; y < y1; ++y) {
+		uint8_t *d = target.row(y) + x0 * 4;
+		for (int x = x0; x < x1; ++x, d += 4) {
+			const float px = x + 0.5f, py = y + 0.5f;
+			const float m = coverage(px, py);
+			if (m <= 0.0f)
+				continue;
+			float c[4];
+			int cx = 0, cy = 0;
+			if (!pixelart::cellAt(g, px, py, cx, cy)) {
+				sample(px, py, c);
+			} else {
+				if (pixelart::cellMask(g, cx, cy) <= 0.0f)
+					continue;
+				if (g.mode >= 1)
+					std::copy_n(&cell[(static_cast<size_t>(cy) * n + cx) * 4], 4, c);
+				else
+					sample(px, py, c);
+			}
+			finish(c);
+			const float inv = 1.0f - std::clamp(c[3] * m / 255.0f, 0.0f, 1.0f);
+			for (int k = 0; k < 4; ++k)
+				d[k] = static_cast<uint8_t>(std::clamp(c[k] * m + d[k] * inv, 0.0f, 255.0f) + 0.5f);
+		}
+	}
+}
+
 static void drawImageOp(Image &target, const DrawOp &op)
 {
+	if (op.pixelCells > 0 && !op.pixelRect.empty() && !op.dst.empty()) {
+		const Image &src = *op.image;
+		drawPixelArt(
+			target, op, static_cast<float>(src.width()),
+			[&](float px, float py, float out[4]) {
+				pixelart::sampleBilinear(src, (px - op.dst.x) / op.dst.w, (py - op.dst.y) / op.dst.h, out);
+			},
+			[&](float px, float py) {
+				return op.opacity * std::min(halfPlaneCoverage(op.cuts[0], px, py), halfPlaneCoverage(op.cuts[1], px, py));
+			},
+			[](float *) {});
+		return;
+	}
 	if (std::fabs(op.rotation) > 0.0001f) {
 		drawRotatedImageOp(target, op);
 		return;
@@ -180,6 +268,25 @@ static void drawVideoOp(Image &target, const DrawOp &op, const Image &frame)
 	if (frame.empty() || op.opacity <= 0 || op.dst.empty())
 		return;
 	const CropRect crop = coverCrop(frame.width(), frame.height(), op.dst.w, op.dst.h, op.focusY);
+	if (op.pixelCells > 0 && !op.pixelRect.empty()) {
+		// Same cells as the still cover. The GPU's texture is the cropped frame, so
+		// samples map through the crop here.
+		const float k = std::clamp(op.color.a, 0.0f, 1.0f);
+		drawPixelArt(
+			target, op, crop.w,
+			[&](float px, float py, float out[4]) {
+				const float u = (crop.x + (px - op.dst.x) / op.dst.w * crop.w) / frame.width();
+				const float v = (crop.y + (py - op.dst.y) / op.dst.h * crop.h) / frame.height();
+				pixelart::sampleBilinear(frame, u, v, out);
+			},
+			[&](float px, float py) { return videoCoverage(op, px, py) * op.opacity; },
+			[&](float *c) {
+				const float tone[3] = {op.color.b, op.color.g, op.color.r};
+				for (int i = 0; i < 3; ++i)
+					c[i] = c[i] * (1.0f - k) + tone[i] * c[3] * k;
+			});
+		return;
+	}
 	const int x0 = std::max(0, static_cast<int>(std::floor(op.dst.x)));
 	const int y0 = std::max(0, static_cast<int>(std::floor(op.dst.y)));
 	const int x1 = std::min(target.width(), static_cast<int>(std::ceil(op.dst.right())));

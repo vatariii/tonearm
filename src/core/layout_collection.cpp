@@ -2,6 +2,8 @@
 // Layouts for Apex, Halo, Frequency and Chromatic. Each preset designs its four
 // layouts separately; they share only the text stacking and progress helpers.
 #include "layout_internal.hpp"
+#include "pixel_art.hpp"
+#include "pixel_font.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -667,6 +669,151 @@ void layoutChromatic(Layout &L, const Style &s, LayoutContent &c)
 	L.textColumn = {inner.x, y, inner.w, rowBottom - y};
 }
 
+
+// ---------------------------------------------------------------------------
+// Arcade
+
+// The HUD's own pixel: rims, bevels and steps are drawn in whole multiples of it.
+float arcadePx(float u)
+{
+	return std::max(1.0f, R(u));
+}
+
+// Snaps a cover of at most `side` px to whole cells and records the grid.
+float arcadeCover(Layout &L, const Style &s, float side)
+{
+	const int cell = pixelart::cellPx(s.arcadeDetail, side);
+	const int n = std::max(4, static_cast<int>(std::floor(side / cell)));
+	L.pixelCells = n;
+	return static_cast<float>(n * cell);
+}
+
+// Whole-pixel segments with even gutters, like a row of HUD lamps.
+void arcadeSegments(Layout &L, float u)
+{
+	if (!L.progressVisible || L.progress.w <= 0)
+		return;
+	const float gap = std::max(1.0f, R(1.5f * u));
+	const float target = std::max(3.0f, R(7.0f * u));
+	const int n = std::max(6, static_cast<int>(std::floor((L.progress.w + gap) / (target + gap))));
+	const float sw = std::max(1.0f, std::floor((L.progress.w - gap * (n - 1)) / n));
+	L.segments = n;
+	L.segmentGap = gap;
+	L.progress.w = sw * n + gap * (n - 1);
+	L.progressRadius = 0;
+}
+
+// Elapsed at x, remaining ending at x + w, in Tonearm's pixel numerals.
+void arcadeTimes(Layout &L, const Style &s, const LayoutContent &c, float x, float y, float w)
+{
+	if (!showTimes(s, c))
+		return;
+	const int k = pixelfont::scaleFor(L.unit);
+	const float h = static_cast<float>(pixelfont::lineHeight(k));
+	const float tw = static_cast<float>(pixelfont::textWidth("\xE2\x88\x92" "00:00:00", k));
+	const FontSpec tf = scaled(s.timeFont, L.unit);
+	L.elapsed = box(x, y, tw, tf, TextAlign::Left);
+	L.remaining = box(x + w - tw, y, tw, tf, TextAlign::Right);
+	L.elapsed.rect.h = L.remaining.rect.h = h;
+	L.elapsed.visible = s.times == TimeDisplay::Elapsed || s.times == TimeDisplay::Both;
+	L.remaining.visible = s.times == TimeDisplay::Remaining || s.times == TimeDisplay::Both;
+}
+
+float arcadeTimesHeight(const Style &s, const LayoutContent &c, float u)
+{
+	return showTimes(s, c) ? static_cast<float>(pixelfont::lineHeight(pixelfont::scaleFor(u))) : 0.0f;
+}
+
+void layoutArcade(Layout &L, const Style &s, LayoutContent &c)
+{
+	const float u = L.unit;
+	const bool compact = s.layout == LayoutMode::CompactHorizontal;
+	const bool horizontal = horizontalLayout(s);
+	const bool art = s.showArtwork && c.hasArtwork;
+	// Whole-pixel card: the stepped silhouette and the bevels need integer edges.
+	L.card = snap(L.card);
+	const Rect C = L.card;
+	L.cardRadius = 0;
+	L.pixelUnit = arcadePx(u);
+	const float stripH = std::max(2.0f, R(s.progressHeight * u));
+	const float gapT = R(6 * u); // strip to time row
+
+	if (horizontal) {
+		const float pad = R((compact ? 9.0f : 14.0f) * u);
+		float textX = C.x + R((compact ? 14.0f : 20.0f) * u);
+		if (art) {
+			const float side = arcadeCover(L, s, std::max(8.0f, C.h - 2 * pad));
+			L.artVisible = true;
+			L.artPlacement = ArtPlacement::Inset;
+			L.art = {C.x + pad, R(C.y + (C.h - side) * 0.5f), side, side};
+			L.artRadius = 0;
+			textX = L.art.right() + R((compact ? 14.0f : 20.0f) * u);
+		}
+		const float rightEdge = C.right() - R((compact ? 14.0f : 20.0f) * u);
+		const float textW = std::max(0.0f, rightEdge - textX);
+		const bool timesBelow = !compact && showTimes(s, c);
+		float progH = 0;
+		if (s.showProgress && c.hasTimeline)
+			progH = stripH + (timesBelow ? gapT + arcadeTimesHeight(s, c, u) : 0.0f);
+		const float top = C.y + R((compact ? 9.0f : 14.0f) * u);
+		const float bottom = C.bottom() - R((compact ? 11.0f : 15.0f) * u);
+		const float gapP = progH > 0 ? R((compact ? 7.0f : 12.0f) * u) : 0.0f;
+		fitText(s, c, u, bottom - top - progH - gapP);
+		const float block = textBlockHeight(s, c, u);
+		const float y0 = top + std::max(0.0f, R((bottom - top - progH - gapP - block) * 0.5f));
+		stackText(L, s, c, textX, y0, textW, TextAlign::Left, false);
+		if (progH > 0) {
+			const float sy = R(bottom - progH);
+			L.progressVisible = true;
+			L.progress = {textX, sy, textW, stripH};
+			arcadeSegments(L, u);
+			if (timesBelow)
+				arcadeTimes(L, s, c, textX, sy + stripH + gapT, L.progress.w);
+		}
+		L.textColumn = {textX, top, textW, bottom - top};
+		return;
+	}
+
+	// Square and vertical: the cover in its well at the top, the text group under it,
+	// aligned with the cover's edges.
+	const bool vertical = s.layout == LayoutMode::Vertical;
+	const float pad = R((vertical ? 14.0f : 13.0f) * u);
+	const Rect inner = C.inset(pad);
+	float progH = 0;
+	if (s.showProgress && c.hasTimeline)
+		progH = stripH + (showTimes(s, c) ? gapT + arcadeTimesHeight(s, c, u) : 0.0f);
+	const float gapP = progH > 0 ? R(12 * u) : 0.0f;
+	const float gapArt = R((vertical ? 18.0f : 14.0f) * u);
+	fitText(s, c, u, inner.h * 0.4f);
+	const float block = textBlockHeight(s, c, u);
+	const float group = block + gapP + progH;
+	float textX = inner.x, textW = inner.w, y0 = inner.y;
+	if (art) {
+		const float side = arcadeCover(L, s, std::max(8.0f, std::min(inner.w, inner.h - group - gapArt)));
+		// The whole stack is centered vertically, so spare height never collects at one end.
+		const float stack = side + gapArt + group;
+		const float top = inner.y + std::max(0.0f, R((inner.h - stack) * 0.5f));
+		L.artVisible = true;
+		L.artPlacement = ArtPlacement::Inset;
+		L.art = {R(C.cx() - side * 0.5f), top, side, side};
+		L.artRadius = 0;
+		textX = L.art.x;
+		textW = side;
+		y0 = L.art.bottom() + gapArt;
+	} else {
+		y0 = inner.y + std::max(0.0f, R((inner.h - group) * 0.5f));
+	}
+	const float bottom = stackText(L, s, c, textX, y0, textW, TextAlign::Left, false);
+	if (progH > 0) {
+		const float sy = R(bottom + gapP);
+		L.progressVisible = true;
+		L.progress = {textX, sy, textW, stripH};
+		arcadeSegments(L, u);
+		arcadeTimes(L, s, c, textX, sy + stripH + gapT, L.progress.w);
+	}
+	L.textColumn = {textX, y0, textW, std::max(0.0f, inner.bottom() - y0)};
+}
+
 } // namespace
 
 void layoutCollection(Layout &L, const Style &s, LayoutContent &c)
@@ -683,6 +830,9 @@ void layoutCollection(Layout &L, const Style &s, LayoutContent &c)
 		break;
 	case Composition::Chromatic:
 		layoutChromatic(L, s, c);
+		break;
+	case Composition::Arcade:
+		layoutArcade(L, s, c);
 		break;
 	default:
 		break;

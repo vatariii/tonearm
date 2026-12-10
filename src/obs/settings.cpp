@@ -27,6 +27,8 @@ const char *kStyleKeys[] = {
 	"marquee", "marquee_speed", "paused_behavior", "hide_delay", "idle_behavior", "idle_text",
 	// Frequency look; the audio source itself is never exported (it names this machine's sources).
 	"freq_sensitivity", "freq_smoothing", "freq_peaks",
+	// Arcade look.
+	"arcade_theme", "arcade_art", "arcade_detail", "arcade_dither", "arcade_cadence",
 };
 
 const char *timeId(TimeDisplay t)
@@ -124,6 +126,20 @@ obs_properties_t *root(obs_properties_t *props)
 	return props;
 }
 
+// Color controls depend on the preset: Arcade replaces accent and surface with its own
+// theme list (Scarlet, album, custom accent), so only the accent color stays, for Custom.
+void updateColorVisibility(obs_properties_t *props, obs_data_t *settings)
+{
+	const bool arcade = !strcmp(obs_data_get_string(settings, "preset"), "arcade");
+	const bool customAccent = arcade ? !strcmp(obs_data_get_string(settings, "arcade_theme"), "custom")
+					 : !strcmp(obs_data_get_string(settings, "accent_mode"), "custom");
+	obs_property_set_visible(obs_properties_get(props, "accent_mode"), !arcade);
+	obs_property_set_visible(obs_properties_get(props, "accent_color"), customAccent);
+	obs_property_set_visible(obs_properties_get(props, "surface_from_artwork"), !arcade);
+	obs_property_set_visible(obs_properties_get(props, "surface_color"), !arcade && !obs_data_get_bool(settings, "surface_from_artwork"));
+	obs_property_set_visible(obs_properties_get(props, "arcade_dither"), arcade && !strcmp(obs_data_get_string(settings, "arcade_art"), "palette"));
+}
+
 bool onPresetOrLayoutChanged(void *priv, obs_properties_t *props, obs_property_t *, obs_data_t *settings)
 {
 	(void)priv;
@@ -136,6 +152,8 @@ bool onPresetOrLayoutChanged(void *priv, obs_properties_t *props, obs_property_t
 	obs_property_set_visible(obs_properties_get(props, "glow"),
 				 !strcmp(preset, "neon") || !strcmp(preset, "apex") || !strcmp(preset, "halo") || !strcmp(preset, "frequency"));
 	obs_property_set_visible(obs_properties_get(props, "group_frequency"), !strcmp(preset, "frequency"));
+	obs_property_set_visible(obs_properties_get(props, "group_arcade"), !strcmp(preset, "arcade"));
+	updateColorVisibility(props, settings);
 	return true;
 }
 
@@ -196,11 +214,10 @@ bool onFrequencySource(void *, obs_properties_t *props, obs_property_t *, obs_da
 bool onToggles(void *, obs_properties_t *props, obs_property_t *, obs_data_t *settings)
 {
 	props = root(props);
-	obs_property_set_visible(obs_properties_get(props, "accent_color"), !strcmp(obs_data_get_string(settings, "accent_mode"), "custom"));
+	updateColorVisibility(props, settings);
 	const bool custom = obs_data_get_bool(settings, "custom_text_colors");
 	for (const char *k : {"title_color", "artist_color", "album_color"})
 		obs_property_set_visible(obs_properties_get(props, k), custom);
-	obs_property_set_visible(obs_properties_get(props, "surface_color"), !obs_data_get_bool(settings, "surface_from_artwork"));
 	obs_property_set_visible(obs_properties_get(props, "hide_delay"), !strcmp(obs_data_get_string(settings, "paused_behavior"), "hide"));
 	obs_property_set_visible(obs_properties_get(props, "idle_text"), !strcmp(obs_data_get_string(settings, "idle_behavior"), "message"));
 	obs_property_set_visible(obs_properties_get(props, "marquee_speed"), obs_data_get_bool(settings, "marquee"));
@@ -401,6 +418,11 @@ void settingsDefaults(obs_data_t *d)
 	obs_data_set_default_int(d, "freq_sensitivity", 100);
 	obs_data_set_default_int(d, "freq_smoothing", 50);
 	obs_data_set_default_bool(d, "freq_peaks", true);
+	obs_data_set_default_string(d, "arcade_theme", "scarlet");
+	obs_data_set_default_string(d, "arcade_art", "pixelated");
+	obs_data_set_default_string(d, "arcade_detail", "classic");
+	obs_data_set_default_bool(d, "arcade_dither", false);
+	obs_data_set_default_string(d, "arcade_cadence", "native");
 	obs_data_set_default_string(d, "source_mode", "auto");
 	obs_data_set_default_bool(d, "allow_browsers", false);
 }
@@ -477,6 +499,30 @@ Style styleFromSettings(obs_data_t *d)
 	s.meterSensitivity = std::clamp(static_cast<float>(obs_data_get_int(d, "freq_sensitivity")) / 100.0f, 0.25f, 4.0f);
 	s.meterSmoothing = std::clamp(static_cast<float>(obs_data_get_int(d, "freq_smoothing")) / 100.0f, 0.0f, 1.0f);
 	s.meterPeaks = obs_data_get_bool(d, "freq_peaks");
+	// Arcade. Unknown values (a hand-edited or newer file) fall back to the defaults.
+	s.arcadeArt = arcadeArtFromId(obs_data_get_string(d, "arcade_art"));
+	s.arcadeDetail = arcadeDetailFromId(obs_data_get_string(d, "arcade_detail"));
+	s.arcadeDither = obs_data_get_bool(d, "arcade_dither");
+	s.arcadeCadence = arcadeCadenceFromId(obs_data_get_string(d, "arcade_cadence"));
+	s.arcadeTheme = arcadeThemeFromId(obs_data_get_string(d, "arcade_theme"));
+	if (s.composition == Composition::Arcade) {
+		// The theme decides the accent; the generic accent and surface controls are hidden.
+		switch (s.arcadeTheme) {
+		case ArcadeTheme::Scarlet:
+			s.accentMode = AccentMode::Custom;
+			s.accentColor = scarlet::rose();
+			break;
+		case ArcadeTheme::Album:
+			s.accentMode = AccentMode::FromArtwork;
+			break;
+		case ArcadeTheme::Custom:
+			s.accentMode = AccentMode::Custom;
+			s.accentColor = Color::fromObs(static_cast<uint32_t>(obs_data_get_int(d, "accent_color")));
+			break;
+		}
+		s.artworkBackground = false;
+		s.surfaceColor = scarlet::plum();
+	}
 	return s;
 }
 
@@ -726,6 +772,29 @@ obs_properties_t *buildProperties(PropertiesContext *ctx)
 	obs_properties_add_path(anim, "motion_folder", T_("MotionFolder"), OBS_PATH_DIRECTORY, nullptr, nullptr);
 	obs_properties_add_text(anim, "motion_note", T_("MotionNote"), OBS_TEXT_INFO);
 	obs_properties_add_group(props, "group_animated", T_("Group.Animated"), OBS_GROUP_NORMAL, anim);
+
+	// --- Arcade (shown only for the Arcade preset) -----------------------------
+	{
+		obs_properties_t *arc = obs_properties_create();
+		addList(arc, "arcade_theme", T_("Arcade.Theme"),
+			{{"scarlet", "Arcade.Theme.Scarlet"}, {"album", "Arcade.Theme.Album"}, {"custom", "Arcade.Theme.Custom"}});
+		obs_property_set_modified_callback2(obs_properties_get(arc, "arcade_theme"), onToggles, ctx);
+		addList(arc, "arcade_art", T_("Arcade.Art"),
+			{{"pixelated", "Arcade.Art.Pixelated"}, {"palette", "Arcade.Art.Palette"}, {"original", "Arcade.Art.Original"}});
+		p = obs_properties_get(arc, "arcade_art");
+		obs_property_set_long_description(p, T_("Arcade.Art.Tip"));
+		obs_property_set_modified_callback2(p, onToggles, ctx);
+		addList(arc, "arcade_detail", T_("Arcade.Detail"),
+			{{"fine", "Arcade.Detail.Fine"}, {"classic", "Arcade.Detail.Classic"}, {"chunky", "Arcade.Detail.Chunky"}});
+		obs_property_set_long_description(obs_properties_get(arc, "arcade_detail"), T_("Arcade.Detail.Tip"));
+		p = obs_properties_add_bool(arc, "arcade_dither", T_("Arcade.Dither"));
+		obs_property_set_long_description(p, T_("Arcade.Dither.Tip"));
+		addList(arc, "arcade_cadence", T_("Arcade.Cadence"), {{"native", "Arcade.Cadence.Native"}, {"12fps", "Arcade.Cadence.12"}});
+		obs_property_set_long_description(obs_properties_get(arc, "arcade_cadence"), T_("Arcade.Cadence.Tip"));
+		obs_properties_add_group(props, "group_arcade", T_("Group.Arcade"), OBS_GROUP_NORMAL, arc);
+		const char *preset = settings ? obs_data_get_string(settings, "preset") : nullptr;
+		obs_property_set_visible(obs_properties_get(props, "group_arcade"), preset && !strcmp(preset, "arcade"));
+	}
 
 	// --- Frequency (shown only for the Frequency preset) ---------------------
 	{

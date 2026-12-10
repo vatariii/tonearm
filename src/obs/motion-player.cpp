@@ -116,6 +116,7 @@ void MotionPlayer::configure(const Style &style)
 {
 	const bool want = wantsMotion(style);
 	pauseWithMusic_ = style.motionPause == MotionPause::WithMusic;
+	cadenceFps_ = style.composition == Composition::Arcade && style.arcadeCadence == ArcadeCadence::Retro12 ? 12.0 : 0.0;
 	if (want == enabled_.load() && (!want || (style.motionFolder == folder_ && style.motionQuality == quality_.load())))
 		return;
 
@@ -547,7 +548,9 @@ gs_texture_t *MotionPlayer::prepare(const std::vector<DrawOp> &ops, const Rect &
 				     capturedWhilePaused_ && obs_source_media_get_state(child) == OBS_MEDIA_STATE_PAUSED;
 	const bool due = !haveTexture_ ||
 			 (wanted && !pausedFrameHeld &&
-			  (sizeChanged || shouldCaptureMotionFrame(t, lastCapture_, kMaxCaptureFps) || t < lastCapture_));
+			  (sizeChanged || t < lastCapture_ ||
+			   (cadenceFps_.load() > 0.0 ? motionCadenceDue(t, lastCapture_, cadenceFps_.load())
+						     : shouldCaptureMotionFrame(t, lastCapture_, kMaxCaptureFps))));
 	if (due) {
 		if (!texrender_)
 			texrender_ = gs_texrender_create(GS_RGBA, GS_ZS_NONE);

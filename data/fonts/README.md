@@ -11,5 +11,9 @@ be sold on their own.
 | `IBMPlexSans-*.ttf`, `IBMPlexMono-*.ttf` | IBM Plex | Copyright 2017-2018 IBM Corp., with Reserved Font Name "Plex" |
 | `EBGaramond12-*.otf` | EB Garamond | Copyright 2010-2012 Georg Duffner (http://www.georgduffner.at) |
 
+Arcade's time readout uses Tonearm's own pixel numerals: digits, colon and minus drawn on a
+5 × 7 grid in `src/core/pixel_font.cpp`. They are original to Tonearm, ship under the
+project's license and need no font file. Arcade's other text uses the IBM Plex files above.
+
 The files were taken from the Debian/Ubuntu packages `fonts-inter`,
 `fonts-ibm-plex` and `fonts-ebgaramond`.

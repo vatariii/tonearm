@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <sstream>
@@ -19,6 +20,13 @@ MotionQuality effectiveMotionQuality(MotionQuality selection, float artworkMaxDi
 bool shouldCaptureMotionFrame(double currentSec, double previousSec, double maxFps)
 {
 	return maxFps > 0.0 && currentSec - previousSec >= (1.0 / maxFps - 1e-4);
+}
+
+bool motionCadenceDue(double currentSec, double previousSec, double fps)
+{
+	if (fps <= 0.0 || previousSec < 0.0 || currentSec < previousSec)
+		return true;
+	return std::floor(currentSec * fps) != std::floor(previousSec * fps);
 }
 
 bool wantsMotion(const Style &s)

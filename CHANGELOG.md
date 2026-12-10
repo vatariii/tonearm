@@ -4,6 +4,28 @@ All notable changes to Tonearm are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+Draft, not released.
+
+### Added
+
+- **Arcade**, a tenth preset, with Compact, Expanded, Square and Vertical layouts. It has a plum and charcoal panel with crimson and violet light, stepped pixel corners, an inset frame, two fixed gold motes and a segmented progress bar with a gold head. A new **Arcade** settings group has:
+  - **Theme**: Scarlet, From artwork or Custom accent.
+  - **Artwork style**: Pixelated, Pixelated with limited palette, or Original.
+  - **Pixel detail**: Fine, Classic or Chunky.
+  - **Ordered dither**: optional, off by default.
+  - **Animation cadence**: Native or 12 fps.
+- Live pixel-art covers. In Arcade, the GPU redraws every displayed frame of the cover as square cells on a grid fixed to the art, whether the cover is still or animated. This happens in the existing compositor shader:
+  - no pixels are read back to the CPU;
+  - nothing is allocated or uploaded per frame;
+  - no second decoder is used;
+  - nothing is sent anywhere.
+- A track change in Arcade dissolves the old cover into the new one cell by cell in about 0.3 s. Reduce motion makes it a plain crossfade.
+- Arcade's time readout uses Tonearm's own pixel numerals (digits, colon, minus), drawn in code with no font file.
+
+### Changed
+
+- Other presets are unchanged. Saved scenes and preset files from earlier versions load as before. Files that name Arcade settings Tonearm doesn't know fall back to the defaults.
+
 ## [0.4.1] - 2026-12-04
 
 Lighter animated artwork, smooth album changes, hidden sources that really go idle, and fixes from an external code audit.

@@ -91,6 +91,11 @@ struct Layout {
 	Sleeve sleeves[2];
 	int sleeveCount = 0;
 
+	// Arcade: the cover is a grid of pixelCells x pixelCells whole-pixel cells (the art
+	// rect is snapped to it), and pixelUnit is the HUD's own pixel (rims, bevels, steps).
+	int pixelCells = 0;
+	float pixelUnit = 0;
+
 	// Overlay layouts draw a scrim from the artwork's deep color behind the text.
 	Rect scrim;
 	bool scrimVisible = false;
