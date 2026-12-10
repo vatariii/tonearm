@@ -40,7 +40,7 @@ Stage tints used so far: hero `(226, 128, 84)` (Turntable at the center since 0.
 ## Motion
 
 - 30 fps, seamless loops. Rendered loops are closed by seeking the timeline back to its start; recorded loops are closed with a 0.6 s crossfade.
-- One thing moves at a time where possible: the hero changes one card's track (Turntable, beside still Apex, Glass and Chromatic cards, so both the original five and the 0.4.0 presets are in the first image), the preset loop changes one style every 3 s across all nine presets, the layouts loop changes track every 4 s.
+- One thing moves at a time where possible: the hero changes one card's track (Turntable, beside still Apex, Glass and Chromatic cards, so both the original five and the 0.4.0 presets are in the first image), the preset loop changes one style every 3 s across all ten presets, the layouts loop changes track every 4 s.
 - No invented motion. Rendered media comes from Tonearm's real scene, rasterizer and compositor (`tonearm-render`, `tonearm-sequence`). Animated artwork comes only from recordings of the plugin in OBS.
 
 ## Formats
