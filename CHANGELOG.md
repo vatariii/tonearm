@@ -4,7 +4,7 @@ All notable changes to Tonearm are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
-Draft, not released.
+## [0.4.2] - 2026-12-09
 
 ### Added
 
@@ -160,7 +160,8 @@ Internal preview, never published as a GitHub release. Everything below ships in
 - Bundled Inter, IBM Plex and EB Garamond fonts (SIL OFL 1.1).
 - `tonearm-render`, a headless renderer for documentation images, and a scripted test player (`TONEARM_SCRIPTED_MEDIA=1`).
 
-[Unreleased]: https://github.com/vatariii/tonearm/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/vatariii/tonearm/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/vatariii/tonearm/releases/tag/v0.4.2
 [0.4.1]: https://github.com/vatariii/tonearm/releases/tag/v0.4.1
 [0.4.0]: https://github.com/vatariii/tonearm/releases/tag/v0.4.0
 [0.3.1]: https://github.com/vatariii/tonearm/releases/tag/v0.3.1

@@ -7,7 +7,7 @@
 
 <p align="center">
   <b>Your music, beautifully presented.</b><br>
-  A native now-playing source for OBS Studio: nine presets with colors drawn from the artwork,
+  A native now-playing source for OBS Studio: ten presets with colors drawn from the artwork,
   optional animated album art, a living vinyl turntable and a meter that follows your real audio.
 </p>
 
@@ -22,11 +22,11 @@
 
 <p align="center">
   <sub>Windows 10 and 11, 64-bit &nbsp;·&nbsp; OBS Studio 30.2 or newer<br>
-  Version 0.4.1 &nbsp;·&nbsp; A&nbsp;zip, no&nbsp;installer &nbsp;·&nbsp; <a href="LICENSE">Free&nbsp;and&nbsp;open&nbsp;source</a></sub>
+  Version 0.4.2 &nbsp;·&nbsp; A&nbsp;zip, no&nbsp;installer &nbsp;·&nbsp; <a href="LICENSE">Free&nbsp;and&nbsp;open&nbsp;source</a></sub>
 </p>
 
 <p align="center">
-  <a href="#nine-presets">Presets</a> &nbsp;·&nbsp;
+  <a href="#ten-presets">Presets</a> &nbsp;·&nbsp;
   <a href="#four-layouts">Layouts</a> &nbsp;·&nbsp;
   <a href="#the-collection">Gallery</a> &nbsp;·&nbsp;
   <a href="#animated-album-artwork">Animated&nbsp;artwork</a> &nbsp;·&nbsp;
@@ -43,9 +43,9 @@
   <img src="docs/media/hero.webp" width="880" alt="Four Tonearm overlays on a dark stage. The large Turntable card spins a copper record in front of its sleeve, changes to a song with a long title that scrolls, then returns. Below it sit an Apex bar with its diagonal cut and segmented progress and a Glass bar; beside it stands a tall Chromatic card with sleeves fanned behind the cover.">
 </p>
 
-Tonearm reads the track Windows already knows about, from Apple Music, Spotify or any other player in the volume flyout, and draws it inside OBS as a real source: title, artist, album, artwork and a progress bar that keeps moving between the player's updates. There's no browser source to host, no account to link and no API key to paste. Nine presets and four layouts range from a slim bar along the bottom of the screen to a tall card beside your camera.
+Tonearm reads the track Windows already knows about, from Apple Music, Spotify or any other player in the volume flyout, and draws it inside OBS as a real source: title, artist, album, artwork and a progress bar that keeps moving between the player's updates. There's no browser source to host, no account to link and no API key to paste. Ten presets and four layouts range from a slim bar along the bottom of the screen to a tall card beside your camera.
 
-## Nine presets
+## Ten presets
 
 <p align="center">
   <img src="docs/media/presets.webp" width="880" alt="One expanded Tonearm card changing through the nine presets in turn, Glass, Minimal, Neon, Editorial, Turntable, Apex, Halo, Frequency and Chromatic, with the active name underlined below. Frequency's bars move with audio.">
@@ -64,8 +64,9 @@ Each preset is its own idea of what a now-playing card should be, with its own t
 | **Halo** | Sets a round cover inside a fine progress ring. |
 | **Frequency** | Adds eight bars that follow the real audio of an OBS source you choose. [More below.](#frequency) |
 | **Chromatic** | Fans palette-colored sleeves behind the cover over a field of the album's colors. |
+| **Arcade** | Turns the cover into live pixel art inside a plum panel with stepped corners and a segmented progress bar. Animated covers are pixelated frame by frame. |
 
-Apex, Halo, Frequency and Chromatic are new in 0.4.0.
+Arcade is new in 0.4.2. Apex, Halo, Frequency and Chromatic are new in 0.4.0. The animation above and the collection below don't show Arcade yet.
 
 ## Four layouts
 
@@ -81,7 +82,7 @@ Every preset comes in four shapes: compact and expanded bars, a square card and 
   <img src="docs/media/collection.webp" width="880" alt="All nine presets as square cards in two rows, each with its name beneath: Glass, Minimal, Neon, Editorial and Turntable, then Apex, Halo, Frequency and Chromatic.">
 </p>
 
-Nine presets in four layouts make thirty-six overlays. Open a preset to see it in its vertical, square, expanded and compact layouts.
+Ten presets in four layouts make forty overlays. Open a preset to see it in its vertical, square, expanded and compact layouts.
 
 <details>
 <summary><b>Glass</b></summary>
@@ -135,6 +136,12 @@ Nine presets in four layouts make thirty-six overlays. Open a preset to see it i
 <summary><b>Chromatic</b></summary>
 <br>
 <img src="docs/media/presets/chromatic.webp" width="880" alt="Chromatic preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Arcade</b></summary>
+<br>
+<img src="docs/media/presets/arcade.webp" width="880" alt="Arcade preset in its vertical, square, expanded and compact layouts: plum pixel-art panels with stepped corners, a pixelated sunset cover and a segmented progress bar">
 </details>
 
 ## Animated album artwork
@@ -192,7 +199,7 @@ The album sleeve stands at the back of the deck, and the record turns in front o
 
 ## Install
 
-1. Download `tonearm-v0.4.1-windows-x64.zip` from the [latest release](https://github.com/vatariii/tonearm/releases/latest). Not the `-pdb` zip, and not the source code archives.
+1. Download `tonearm-v0.4.2-windows-x64.zip` from the [latest release](https://github.com/vatariii/tonearm/releases/latest). Not the `-pdb` zip, and not the source code archives.
 2. Close OBS completely, including from the system tray.
 3. Extract the zip into your OBS folder, usually `C:\Program Files\obs-studio`. It contains an `obs-plugins` and a `data` folder that **merge** into the ones already there; if Windows asks, choose to merge, never to replace.
 4. Start OBS, click **+** under Sources and add **Tonearm Now Playing**.

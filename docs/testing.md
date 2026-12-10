@@ -2,6 +2,21 @@
 
 This page says plainly what has been checked, how, and what still needs a Windows machine. It is updated with each release.
 
+## Status for 0.4.2
+
+0.4.2 adds the Arcade preset (live pixel-art covers in the existing compositor shader, pixel numerals, a 12 fps cadence option) and sets every preset's text slightly larger. Playback, artwork lookup and decoding are unchanged from 0.4.1.
+
+| Area | Status | How |
+|---|---|---|
+| Unit tests | Verified | 178 tests, run by CI on Linux and on Windows with MSVC, and locally on Windows with llvm-mingw. The new tests cover Arcade's registration, layouts at three sizes and three detail levels, the pixel grid (flat cells, notched corners, palette levels, preserved alpha), the GPU and CPU cell hash agreeing on a 256 × 256 grid, still and video frames sharing one grid, the cell dissolve, the 12 fps cadence at 30, 60 and 144 Hz, and every preset keeping its album line at the larger text size |
+| Arcade shader branch | Compiled | The edited `tonearm.effect` compiles for every technique with the Windows D3D compiler at `ps_4_0`, the level OBS's D3D11 renderer uses, without warnings. The OpenGL path is not checked |
+| Arcade look, layouts and track change | Rendered with the CPU reference compositor | Contact sheets and a motion clip from the real scene, layout and raster code with synthetic covers. The CPU compositor mirrors the shader; it is not a capture from OBS |
+| Larger preset text | Rendered and tested | All 10 presets in all 4 layouts compared before and after at default sizes. Every combination shows the same lines as before |
+| Windows package (MSVC, full SMTC provider) | Built by CI | The release zip comes from the same workflow |
+| Arcade in a live OBS | Not checked | No OBS session has drawn Arcade through the GPU shader yet, and no frame time or GPU load was measured for it |
+| 6-hour native soak | Not run for 0.4.2 | Playback and decoding didn't change since 0.4.1, whose soak results are below |
+| Real Apple Music (live SMTC session), online animated artwork, a real game | Not checked for 0.4.2 | |
+
 ## Status for 0.4.1
 
 0.4.1 combines two sets of changes. The reliability fixes: hidden sources go idle and catch up cleanly, Surface Opacity for Editorial and Turntable, and the external audit's findings TA-001 to TA-008. Lighter animated artwork: software decoding up to 1080p, decoders opened and closed off OBS's video thread, and idle decoders released. Each row says which build it applies to.
