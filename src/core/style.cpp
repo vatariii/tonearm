@@ -557,6 +557,12 @@ Style makePreset(const std::string &id, LayoutMode layout)
 		s.artistFont.sizePx = std::round(s.artistFont.sizePx * 0.92f);
 		s.progressHeight = std::min(s.progressHeight, s.composition == Composition::Apex ? 4.0f : 3.0f);
 	}
+
+	// Every preset's text is set a little larger than the type scale, for readability
+	// on stream. Sizes stay on half pixels; the Text size setting scales on top of this.
+	const float textScale = layout == LayoutMode::CompactHorizontal ? kPresetTextScaleCompact : kPresetTextScale;
+	for (FontSpec *f : {&s.titleFont, &s.artistFont, &s.albumFont, &s.timeFont})
+		f->sizePx = std::round(f->sizePx * textScale * 2.0f) / 2.0f;
 	return s;
 }
 

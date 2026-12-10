@@ -480,7 +480,13 @@ void layoutFrequency(Layout &L, const Style &s, LayoutContent &c)
 			const float my = inner.bottom() - progH - R(space3 * u) - meterH;
 			meterIn(L, {textX, my, textW, meterH}, u, true);
 		}
-		const float used = progH + (progH > 0 ? R(space3 * u) : 0) + (meterH > 0 ? meterH + R(space3 * u) : 0);
+		float used = progH + (progH > 0 ? R(space3 * u) : 0) + (meterH > 0 ? meterH + R(space3 * u) : 0);
+		// As in the base layout: the gap under the text closes a little before the album goes.
+		if (used > 0 && s.showAlbum && c.hasAlbum) {
+			const float block = textBlockHeight(s, c, u), squeeze = R(space3 * u) - R(space2 * u);
+			if (block > inner.h - used + 0.5f && block <= inner.h - used + squeeze + 0.5f)
+				used -= squeeze;
+		}
 		fitText(s, c, u, inner.h - used);
 		const float block = textBlockHeight(s, c, u);
 		const float y = inner.y + std::max(0.0f, R((inner.h - used - block) * 0.45f));
@@ -621,7 +627,9 @@ void layoutChromatic(Layout &L, const Style &s, LayoutContent &c)
 				L.progressVisible = true;
 				L.progressRadius = ph * 0.5f;
 				L.progress = {textX, R(C.bottom() - R(space3 * u) - ph), textW, ph};
-				roomBottom = L.progress.y - R(space2 * u);
+				// 6 px rather than space2: the line boxes already carry their own leading, and
+				// the default card then still holds both lines at the preset text scale.
+				roomBottom = L.progress.y - R(6.0f * u);
 			}
 			const float room = std::max(0.0f, roomBottom - (C.y + R(space2 * u)));
 			fitText(s, c, u, room);

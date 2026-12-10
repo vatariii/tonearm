@@ -24,7 +24,8 @@ Draft, not released.
 
 ### Changed
 
-- Other presets are unchanged. Saved scenes and preset files from earlier versions load as before. Files that name Arcade settings Tonearm doesn't know fall back to the defaults.
+- Text is slightly larger in every preset: about 6% in Expanded, Square and Vertical, and 5% in Compact. Each layout keeps the lines it showed before at its default size; where space was tight (Glass and Frequency Expanded, Chromatic Compact), the gap above the progress bar closes by a few pixels instead. **Text size** still scales on top of this.
+- Apart from the text size, other presets look the same. Saved scenes and preset files from earlier versions load as before. Files that name Arcade settings Tonearm doesn't know fall back to the defaults.
 
 ## [0.4.1] - 2026-12-04
 

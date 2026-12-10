@@ -147,6 +147,11 @@ struct PresetInfo {
 
 const std::vector<PresetInfo> &presetList();
 
+// How much larger than the design tokens every preset sets its text. Compact cards are
+// sized for exactly two lines, so they take a smaller step.
+constexpr float kPresetTextScale = 1.06f;
+constexpr float kPresetTextScaleCompact = 1.05f;
+
 // Returns the preset with the given id ("glass", "minimal", "neon", "editorial", "turntable",
 // "apex", "halo", "frequency", "chromatic", "arcade").
 // Unknown ids return Glass.

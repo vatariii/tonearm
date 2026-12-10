@@ -75,6 +75,21 @@ TEST("collection: default sizes keep title and artist in every layout")
 		}
 }
 
+TEST("presets: default sizes keep the album line at the preset text scale")
+{
+	// Apex and Chromatic Expanded are designed as two-line cards; every other larger
+	// layout shows the album at its own default size.
+	for (const PresetInfo &p : presetList())
+		for (LayoutMode lm : {LayoutMode::ExpandedHorizontal, LayoutMode::Square, LayoutMode::Vertical}) {
+			const std::string id = p.id;
+			if (lm == LayoutMode::ExpandedHorizontal && (id == "apex" || id == "chromatic"))
+				continue;
+			const Layout L = computeLayout(makePreset(id, lm), full());
+			const std::string what = id + "/" + layoutId(lm);
+			CHECK_MSG(L.title.visible && L.artist.visible && L.album.visible, what);
+		}
+}
+
 TEST("collection: Apex cover cut and card share one angle family")
 {
 	for (LayoutMode lm : kLayouts) {
