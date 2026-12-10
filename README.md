@@ -48,7 +48,7 @@ Tonearm reads the track Windows already knows about, from Apple Music, Spotify o
 ## Ten presets
 
 <p align="center">
-  <img src="docs/media/presets.webp" width="880" alt="One expanded Tonearm card changing through the nine presets in turn, Glass, Minimal, Neon, Editorial, Turntable, Apex, Halo, Frequency and Chromatic, with the active name underlined below. Frequency's bars move with audio.">
+  <img src="docs/media/presets.webp" width="880" alt="One expanded Tonearm card changing through the ten presets in turn, Glass, Minimal, Neon, Editorial, Turntable, Apex, Halo, Frequency, Chromatic and Arcade, with the active name underlined below. Frequency's bars move with audio, and Arcade redraws the cover as pixel art.">
 </p>
 
 Each preset is its own idea of what a now-playing card should be, with its own type, surface and transitions, and each one takes its colors from the cover that's playing.
@@ -66,7 +66,7 @@ Each preset is its own idea of what a now-playing card should be, with its own t
 | **Chromatic** | Fans palette-colored sleeves behind the cover over a field of the album's colors. |
 | **Arcade** | Turns the cover into live pixel art inside a plum panel with stepped corners and a segmented progress bar. Animated covers are pixelated frame by frame. |
 
-Arcade is new in 0.4.2. Apex, Halo, Frequency and Chromatic are new in 0.4.0. The animation above and the collection below don't show Arcade yet.
+Arcade is new in 0.4.2. Apex, Halo, Frequency and Chromatic are new in 0.4.0.
 
 ## Four layouts
 
@@ -79,7 +79,7 @@ Every preset comes in four shapes: compact and expanded bars, a square card and 
 ## The collection
 
 <p align="center">
-  <img src="docs/media/collection.webp" width="880" alt="All nine presets as square cards in two rows, each with its name beneath: Glass, Minimal, Neon, Editorial and Turntable, then Apex, Halo, Frequency and Chromatic.">
+  <img src="docs/media/collection.webp" width="880" alt="All ten presets as square cards in two rows of five, each with its name beneath: Glass, Minimal, Neon, Editorial and Turntable, then Apex, Halo, Frequency, Chromatic and Arcade.">
 </p>
 
 Ten presets in four layouts make forty overlays. Open a preset to see it in its vertical, square, expanded and compact layouts.
@@ -141,7 +141,7 @@ Ten presets in four layouts make forty overlays. Open a preset to see it in its 
 <details>
 <summary><b>Arcade</b></summary>
 <br>
-<img src="docs/media/presets/arcade.webp" width="880" alt="Arcade preset in its vertical, square, expanded and compact layouts: plum pixel-art panels with stepped corners, a pixelated sunset cover and a segmented progress bar">
+<img src="docs/media/presets/arcade.webp" width="880" alt="Arcade preset in its vertical, square, expanded and compact layouts: plum pixel-art panels with stepped corners, a pixelated neon-ring cover and a segmented progress bar">
 </details>
 
 ## Animated album artwork

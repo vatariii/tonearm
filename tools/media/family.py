@@ -5,7 +5,7 @@
     [        ][      ][ compact   ]
 
 `layouts.webp` animates a real track change in all four at once (Editorial).
-`presets/<preset>.webp` are the static sheets for the 36-combination comparison.
+`presets/<preset>.webp` are the static sheets for the 40-combination comparison.
 """
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -102,5 +102,5 @@ if __name__ == "__main__":
         animated("frequency", (1, 4), OUT / "frequency.webp", tint=(80, 150, 170), audio="synth",
                  webp_quality=68)  # eight moving bars in four cards: lighter at no visible cost
     if which in ("all", "sheets"):
-        for p in ["glass", "minimal", "neon", "editorial", "turntable", "apex", "halo", "frequency", "chromatic"]:
+        for p in ["glass", "minimal", "neon", "editorial", "turntable", "apex", "halo", "frequency", "chromatic", "arcade"]:
             still_sheet(p, 2, OUT / "presets" / f"{p}.webp", tint=(170, 80, 200))

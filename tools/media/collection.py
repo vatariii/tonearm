@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""collection.webp: all nine presets at a glance, as square cards in two rows.
+"""collection.webp: all ten presets at a glance, as square cards in two rows.
 
-The first row is the original five and the second the four added in 0.4.0, each
-with its name beneath and a different sample track, so the collection reads in
-one look before the per-preset sheets.
+The first row is the original five and the second the four added in 0.4.0 plus
+Arcade from 0.4.2, each with its name beneath and a sample track that differs
+from its neighbours, so the collection reads in one look before the per-preset
+sheets.
 """
 import sys
 from pathlib import Path
@@ -14,7 +15,7 @@ from common import *  # noqa: E402,F403
 OUT = ROOT / "docs" / "media"
 ROWS = [
     [("Glass", 1), ("Minimal", 4), ("Neon", 2), ("Editorial", 0), ("Turntable", 0)],
-    [("Apex", 2), ("Halo", 1), ("Frequency", 4), ("Chromatic", 0)],
+    [("Apex", 2), ("Halo", 1), ("Frequency", 4), ("Chromatic", 0), ("Arcade", 1)],
 ]
 W, SIDE, GAP, CAPTION, ROWGAP, PADY = 1760, 288, 40, 64, 36, 64
 
