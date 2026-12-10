@@ -21,7 +21,7 @@ void baseUnit(const Style &s, float &u);
 
 } // namespace lay
 
-// Apex, Halo, Frequency and Chromatic (src/core/layout_collection.cpp). `L` already
+// Apex, Halo, Frequency, Chromatic and Arcade (src/core/layout_collection.cpp). `L` already
 // holds the unit, the canvas size, the shadow margin and the card rect.
 void layoutCollection(Layout &L, const Style &s, LayoutContent &c);
 

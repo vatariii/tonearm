@@ -36,6 +36,12 @@ uniform float v_clip_radius;
 uniform float2 v_feather;    // edge (0 none, 1 right, 2 bottom), width in px
 uniform float video_needs_srgb_encode; // 1: linear 16-bit source; 0: already sRGB 8-bit source
 
+// Arcade's pixel-art cover, for still (Layer) and animated (Video) artwork alike.
+// Mirrors src/core/pixel_art.cpp and the pixel paths of src/core/compositor_cpu.cpp.
+uniform float4 pixel_grid; // the cover's cell grid: x, y, w, h in source pixels
+uniform float4 pixel_opts; // cells across (0 = off), mode (0 original, 1 pixelated, 2 limited palette), dither, notch
+uniform float4 pixel_fx;   // dissolve threshold (< 0 off), invert, area taps per axis, unused
+
 sampler_state linear_clamp {
 	Filter   = Linear;
 	AddressU = Clamp;
@@ -55,6 +61,120 @@ VertData VSDefault(VertData v_in)
 	return vert_out;
 }
 
+// x mod 257 for whole numbers below 2^24, exact even where the division rounds.
+float mod257(float x)
+{
+	float m = x - 257.0 * floor(x / 257.0);
+	if (m >= 257.0)
+		m -= 257.0;
+	if (m < 0.0)
+		m += 257.0;
+	return m;
+}
+
+// Mirrors pixelart::cellHash().
+float cell_hash(float2 c)
+{
+	float a = mod257(c.x * 73.0 + c.y * 151.0 + 17.0);
+	float b = mod257(a * a + c.x * 19.0 + c.y * 41.0 + 3.0);
+	return (b + 0.5) / 257.0;
+}
+
+// Mirrors pixelart::bayer4(): the standard 4x4 ordered-dither matrix, 0 to 15/16.
+float bayer2(float2 a)
+{
+	a = floor(a);
+	return frac(a.x * 0.5 + a.y * a.y * 0.75);
+}
+
+float bayer4(float2 a)
+{
+	return bayer2(a * 0.5) * 0.25 + bayer2(a);
+}
+
+// Mirrors pixelart::quantize() (eight levels per channel).
+float3 quantize3(float3 v, float bayer, float dither)
+{
+	float t = dither > 0.5 ? 0.5 + (bayer - 0.46875) * 0.6 : 0.5;
+	return clamp(floor(saturate(v) * 7.0 + t), 0.0, 7.0) / 7.0;
+}
+
+// OBS FFmpeg's 8-bit SDR (e.g. NV12/H.264) path already delivers sRGB
+// encoded RGB; 10-bit/16-bit linear render paths may require transfer encoding
+// when Tonearm composites into the sRGB authored layers with framebuffer sRGB off.
+// Never apply this transfer unconditionally: it double-encodes 8-bit artwork
+// and washes out colors, especially in Smart (H.264) video mode.
+float3 VideoLinearToSrgb(float3 linearValue)
+{
+	float3 x = saturate(linearValue);
+	float3 low = 12.92 * x;
+	// pow() of exactly 0 is undefined in HLSL and can produce NaN on some drivers;
+	// lerp() would carry that NaN into black pixels even though `low` is selected
+	// there. The floor only affects values below the 0.0031308 threshold.
+	float3 high = 1.055 * pow(max(x, float3(1e-6, 1e-6, 1e-6)), float3(1.0 / 2.4, 1.0 / 2.4, 1.0 / 2.4)) - 0.055;
+	return lerp(low, high, step(float3(0.0031308, 0.0031308, 0.0031308), x));
+}
+
+
+// One premultiplied, sRGB-encoded texel of the layer (video = 0) or of a video frame,
+// which arrives straight-alpha and possibly linear (video = 1).
+float4 fetch_art(float2 uv, float video)
+{
+	// Level 0 explicitly: these textures have no mips, and an explicit level keeps
+	// the samples legal inside the per-pixel branches and the tap loop below.
+	float4 c = image.SampleLevel(linear_clamp, uv, 0.0);
+	if (video > 0.5) {
+		c.rgb = lerp(c.rgb, VideoLinearToSrgb(c.rgb), video_needs_srgb_encode);
+		c.rgb *= c.a;
+	}
+	return c;
+}
+
+// The cover at source pixel `pc`. Outside the grid, or with no grid, this is the plain
+// texel. Inside, the cell's color is the average of taps x taps bilinear samples spread
+// evenly over the cell, so every screen pixel of a cell gets the same value: square,
+// unblurred cells at any magnification, fixed to the art and identical for still and
+// moving frames. No state is kept between frames.
+float4 pixel_art(float2 pc, float2 uv, float video)
+{
+	float n = pixel_opts.x;
+	float2 f = n > 0.5 ? (pc - pixel_grid.xy) / pixel_grid.zw * n : float2(-1.0, -1.0);
+	bool gridded = f.x >= 0.0 && f.y >= 0.0 && f.x < n && f.y < n;
+	float2 cell = clamp(floor(f), float2(0.0, 0.0), float2(max(n - 1.0, 0.0), max(n - 1.0, 0.0)));
+	float keep = 1.0;
+	if (gridded && pixel_opts.w > 0.5) {
+		float ex = (cell.x < 0.5 || cell.x > n - 1.5) ? 1.0 : 0.0;
+		float ey = (cell.y < 0.5 || cell.y > n - 1.5) ? 1.0 : 0.0;
+		keep *= 1.0 - ex * ey; // pixel-step corners
+	}
+	if (gridded && pixel_fx.x >= 0.0) {
+		float h = cell_hash(cell);
+		keep *= pixel_fx.y > 0.5 ? step(pixel_fx.x, h) : 1.0 - step(pixel_fx.x, h);
+	}
+	float4 c = float4(0.0, 0.0, 0.0, 0.0);
+	if (!gridded || pixel_opts.y < 0.5) {
+		c = fetch_art(uv, video);
+	} else if (keep > 0.0) {
+		float taps = pixel_fx.z;
+		float2 cs = pixel_grid.zw / n;
+		for (float j = 0.0; j < 6.0; j += 1.0) {
+			for (float i = 0.0; i < 6.0; i += 1.0) {
+				if (i < taps && j < taps) {
+					float2 q = pixel_grid.xy + (cell + (float2(i, j) + 0.5) / taps) * cs;
+					c += fetch_art((q - dst_rect.xy) / dst_rect.zw, video);
+				}
+			}
+		}
+		c /= taps * taps;
+		if (pixel_opts.y > 1.5 && c.a > 0.002) {
+			// Limited palette on the straight color; alpha is kept exactly.
+			float3 straight = c.rgb / c.a;
+			c.rgb = quantize3(straight, bayer4(cell), pixel_opts.z) * c.a;
+		}
+	}
+	return c * keep;
+}
+
 float cut_coverage(float4 h, float2 p)
 {
 	if (h.w < 0.5)
@@ -64,8 +184,8 @@ float cut_coverage(float4 h, float2 p)
 
 float4 PSLayer(VertData v_in) : TARGET
 {
-	float4 c = image.Sample(linear_clamp, v_in.uv) * opacity;
 	float2 pc = dst_rect.xy + v_in.uv * dst_rect.zw;
+	float4 c = pixel_art(pc, v_in.uv, 0.0) * opacity;
 	c *= min(cut_coverage(cut0, pc), cut_coverage(cut1, pc));
 	if (use_clip > 0.5) {
 		float2 p = pc;
@@ -140,22 +260,6 @@ float coverage_round_rect(float2 p, float2 center, float2 h, float r)
 	return saturate(0.5 - sd_round_rect(p - center, h, rr));
 }
 
-// OBS FFmpeg's 8-bit SDR (e.g. NV12/H.264) path already delivers sRGB
-// encoded RGB; 10-bit/16-bit linear render paths may require transfer encoding
-// when Tonearm composites into the sRGB authored layers with framebuffer sRGB off.
-// Never apply this transfer unconditionally: it double-encodes 8-bit artwork
-// and washes out colors, especially in Smart (H.264) video mode.
-float3 VideoLinearToSrgb(float3 linearValue)
-{
-	float3 x = saturate(linearValue);
-	float3 low = 12.92 * x;
-	// pow() of exactly 0 is undefined in HLSL and can produce NaN on some drivers;
-	// lerp() would carry that NaN into black pixels even though `low` is selected
-	// there. The floor only affects values below the 0.0031308 threshold.
-	float3 high = 1.055 * pow(max(x, float3(1e-6, 1e-6, 1e-6)), float3(1.0 / 2.4, 1.0 / 2.4, 1.0 / 2.4)) - 0.055;
-	return lerp(low, high, step(float3(0.0031308, 0.0031308, 0.0031308), x));
-}
-
 // Mirrors videoCoverage() in src/core/compositor_cpu.cpp.
 float4 PSVideo(VertData v_in) : TARGET
 {
@@ -170,13 +274,12 @@ float4 PSVideo(VertData v_in) : TARGET
 		a *= t * t * (3.0 - 2.0 * t);
 	}
 	a *= min(cut_coverage(cut0, p), cut_coverage(cut1, p));
-	float4 c = image.Sample(linear_clamp, v_in.uv);
 	// The video source's actual OBS color space decides whether encoding is
-	// needed. 8-bit sRGB video must stay untouched; high-precision linear
-	// video is encoded exactly once for this sRGB compositor.
-	c.rgb = lerp(c.rgb, VideoLinearToSrgb(c.rgb), video_needs_srgb_encode);
-	c.rgb = lerp(c.rgb, color.rgb, color.a); // paused dim: tint toward the card tone
-	c.rgb *= c.a; // video frames are straight alpha (normally opaque)
+	// needed (in fetch_art). 8-bit sRGB video must stay untouched; high-precision
+	// linear video is encoded exactly once for this sRGB compositor. Frames arrive
+	// straight alpha and are premultiplied there, before any cell averaging.
+	float4 c = pixel_art(p, v_in.uv, 1.0);
+	c.rgb = lerp(c.rgb, color.rgb * c.a, color.a); // paused dim: tint toward the card tone
 	return c * (a * opacity);
 }
 

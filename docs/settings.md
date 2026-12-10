@@ -6,7 +6,7 @@ Every setting applies immediately and shows in the preview at the top of the pro
 
 | Setting | What it does |
 |---|---|
-| **Preset** | Glass, Minimal, Neon, Editorial, Turntable, Apex, Halo, Frequency or Chromatic. Changing the preset resets the visual settings below to that preset's values but keeps your width and height. |
+| **Preset** | Glass, Minimal, Neon, Editorial, Turntable, Apex, Halo, Frequency, Chromatic or Arcade. Changing the preset resets the visual settings below to that preset's values but keeps your width and height. |
 | **Layout** | Compact, Expanded, Square or Vertical. Changing the layout also resets the size to the layout's recommended size. |
 | **Width / Height** | The source's size in pixels. Type, spacing and radii scale with it, so a 1200 × 392 expanded card looks like a sharper 600 × 196 one. Horizontal layouts may grow wider without the text growing. |
 | **Reset size for this layout** | Restores the recommended size for the current preset and layout. |
@@ -29,6 +29,7 @@ Every setting applies immediately and shows in the preview at the top of the pro
 | Halo | 500 × 100 | 640 × 180 | 380 × 380 | 320 × 500 |
 | Frequency | 520 × 100 | 680 × 188 | 380 × 380 | 320 × 500 |
 | Chromatic | 520 × 116 | 640 × 200 | 380 × 380 | 320 × 500 |
+| Arcade | 500 × 112 | 640 × 196 | 380 × 380 | 320 × 500 |
 
 The source includes room for the drop shadow, so the visible card is slightly smaller than these numbers.
 
@@ -102,6 +103,22 @@ Shown only for the Frequency preset. Frequency is the only preset that reacts to
 | **Peak markers** | Small caps that hold each band's recent peak, then fall. |
 
 Below the source, a status line says whether Tonearm is listening, ready (the source exists but nothing is playing), or can't find the source. More detail, including exactly what the bars measure, is in [Frequency audio](frequency-audio.md).
+
+## Arcade
+
+Shown only for the Arcade preset. Arcade draws a plum panel with stepped pixel corners, an inset frame and a segmented progress bar, and redraws the cover as pixel art. With the Animated artwork setting on, the animated cover gets the same treatment, frame by frame. In Arcade, **Theme** replaces the Color group's Accent and Surface settings.
+
+| Setting | What it does |
+|---|---|
+| **Theme** | **Scarlet** (default) is crimson and violet light on plum, with rose and gold highlights. **From artwork** takes the panel tint and accent from the cover, kept dark and muted. **Custom accent** uses the Accent color you pick; the panel stays plum. |
+| **Artwork style** | **Pixelated** (default) redraws every displayed frame of the cover, still or animated, as square cells on a grid fixed to the cover. Each cell is the average color of the cover underneath it. **Pixelated, limited palette** also rounds each cell to 8 levels per channel (512 colors); alpha is unchanged. **Original** shows the cover as it is. The frame and its stepped corners stay in every style. |
+| **Pixel detail** | About 96 (**Fine**), 64 (**Classic**, default) or 40 (**Chunky**) cells across the cover. A cell is a whole number of screen pixels and never smaller than 2. Below about 130 px of cover, Fine and Classic therefore look the same. Chunky is always coarser. |
+| **Ordered dither** | Limited palette only, and off by default. Adds a fixed 4 × 4 Bayer pattern between palette steps. The pattern is tied to the cells, so it never crawls when the cover moves. |
+| **Animation cadence** | **Native** (default) shows every frame of an animated cover. **12 fps** holds each frame for exactly 1/12 s on a fixed clock, like sprite animation, and copies fewer frames. |
+
+Titles, artist and album use IBM Plex at full resolution. Only the time readout uses Tonearm's own pixel numerals, which are digits, colon and minus drawn as whole pixels. A track change dissolves the old cover into the new one cell by cell over about 0.3 s, and the text fades in a few flat steps. **Reduce motion** turns the dissolve into a short plain crossfade.
+
+For the sharpest cells, set the size with the source's own **Width** and **Height** rather than scaling the source in the scene. OBS scaling resamples the whole overlay.
 
 ## Music sources
 

@@ -191,7 +191,8 @@ Layout computeLayoutUnchecked(const Style &s, const LayoutContent &content)
 	const bool art = s.showArtwork && c.hasArtwork;
 	const Composition comp = s.composition;
 
-	if (comp == Composition::Apex || comp == Composition::Halo || comp == Composition::Frequency || comp == Composition::Chromatic) {
+	if (comp == Composition::Apex || comp == Composition::Halo || comp == Composition::Frequency || comp == Composition::Chromatic ||
+	    comp == Composition::Arcade) {
 		layoutCollection(L, s, c);
 		return L;
 	}
@@ -307,13 +308,21 @@ Layout computeLayoutUnchecked(const Style &s, const LayoutContent &content)
 		const float textW = std::max(0.0f, inner.right() - textX);
 		L.textColumn = {textX, inner.y, textW, inner.h};
 
-		// Responsive: drop the album line before anything collides.
+		// Responsive: first close the gap above the progress row a little, then drop the
+		// album line, before anything collides.
+		float progGap = std::round(space3 * u);
 		if (c.hasAlbum && s.showAlbum) {
-			float progNeed = 0;
-			if (s.showProgress && c.hasTimeline)
-				progNeed = std::round(s.progressHeight * u) + std::round(space3 * u) +
-					   (showTimes(s, c) && !compact && s.times == TimeDisplay::Both ? lineHeightFor(scaled(s.timeFont, u)) + std::round(space2 * u) : 0);
-			if (textBlockHeight(s, c, u) + progNeed > inner.h + 0.5f)
+			const bool prog = s.showProgress && c.hasTimeline;
+			const float progRow = prog ? std::round(s.progressHeight * u) +
+							     (showTimes(s, c) && !compact && s.times == TimeDisplay::Both
+								      ? lineHeightFor(scaled(s.timeFont, u)) + std::round(space2 * u)
+								      : 0)
+						   : 0;
+			const float block = textBlockHeight(s, c, u);
+			auto fits = [&](float gap) { return block + progRow + (prog ? gap : 0) <= inner.h + 0.5f; };
+			if (!fits(progGap) && !compact && fits(std::round(space2 * u)))
+				progGap = std::round(space2 * u);
+			else if (!fits(progGap))
 				c.hasAlbum = false;
 		}
 		// Then the player name, which is the least important line.
@@ -336,7 +345,7 @@ Layout computeLayoutUnchecked(const Style &s, const LayoutContent &content)
 		} else {
 			const float progH = placeProgress(L, s, c, textX, inner.bottom(), textW, false);
 			const float block = textBlockHeight(s, c, u);
-			const float avail = inner.h - (progH > 0 ? progH + std::round(space3 * u) : 0);
+			const float avail = inner.h - (progH > 0 ? progH + progGap : 0);
 			const float y = inner.y + std::max(0.0f, (avail - block) * 0.45f);
 			stackText(L, s, c, textX, y, textW, TextAlign::Left, artistFirst);
 		}

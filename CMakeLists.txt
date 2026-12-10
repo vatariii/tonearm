@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(tonearm VERSION 0.4.1 LANGUAGES C CXX)
+project(tonearm VERSION 0.4.2 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -34,6 +34,9 @@ add_library(tonearm_core STATIC
   src/core/spectrum.cpp
   src/core/scene.cpp
   src/core/scene_collection.cpp
+  src/core/scene_arcade.cpp
+  src/core/pixel_art.cpp
+  src/core/pixel_font.cpp
   src/core/compositor_cpu.cpp
   src/core/demo.cpp
   src/core/motion.cpp
@@ -130,7 +133,7 @@ if(TONEARM_BUILD_TESTS)
                                tests/test_layout.cpp tests/test_scene.cpp tests/test_raster.cpp
                                tests/test_text.cpp tests/test_motion.cpp tests/test_catalog_match.cpp
                                tests/test_net_cache.cpp tests/test_spectrum.cpp tests/test_collection.cpp tests/test_marquee.cpp
-    tests/test_transition.cpp tests/test_activity.cpp tests/test_audit_bounds.cpp)
+    tests/test_transition.cpp tests/test_activity.cpp tests/test_audit_bounds.cpp tests/test_arcade.cpp)
   target_link_libraries(tonearm-tests PRIVATE tonearm_media)
   target_compile_definitions(tonearm-tests PRIVATE TONEARM_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
   add_test(NAME tonearm-tests COMMAND tonearm-tests)

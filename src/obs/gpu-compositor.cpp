@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "gpu-compositor.hpp"
 
+#include "core/pixel_art.hpp"
+
 #include <obs-module.h>
 #include <graphics/matrix4.h>
 #include <graphics/vec2.h>
@@ -58,6 +60,9 @@ bool GpuCompositor::init(const char *effectPath)
 	pColorTop_ = gs_effect_get_param_by_name(effect_, "color_top");
 	pUseGradient_ = gs_effect_get_param_by_name(effect_, "use_gradient");
 	pArc_ = gs_effect_get_param_by_name(effect_, "arc");
+	pPixelGrid_ = gs_effect_get_param_by_name(effect_, "pixel_grid");
+	pPixelOpts_ = gs_effect_get_param_by_name(effect_, "pixel_opts");
+	pPixelFx_ = gs_effect_get_param_by_name(effect_, "pixel_fx");
 	return techLayer_ && techRect_;
 }
 
@@ -110,6 +115,32 @@ void GpuCompositor::setCuts(const DrawOp &op)
 	gs_effect_set_vec4(pCut1_, &c1);
 }
 
+// Arcade's cell grid (pixelart::Grid). Set for every Layer and Video draw, zero when the
+// op has none, so the shader's plain path runs for everything else. The tap count
+// follows the texture's own density: about two texels per tap across a cell.
+void GpuCompositor::setPixel(const DrawOp &op, gs_texture_t *tex)
+{
+	if (!pPixelGrid_ || !pPixelOpts_ || !pPixelFx_)
+		return;
+	struct vec4 grid, opts, fx;
+	if (op.pixelCells > 0 && !op.pixelRect.empty() && !op.dst.empty()) {
+		const float cellScreen = op.pixelRect.w / static_cast<float>(op.pixelCells);
+		const float texW = tex ? static_cast<float>(gs_texture_get_width(tex)) : op.dst.w;
+		const int taps = pixelart::taps(cellScreen * texW / op.dst.w);
+		vec4_set(&grid, op.pixelRect.x, op.pixelRect.y, op.pixelRect.w, op.pixelRect.h);
+		vec4_set(&opts, static_cast<float>(op.pixelCells), static_cast<float>(op.pixelMode), op.pixelDither ? 1.0f : 0.0f,
+			 op.pixelNotch ? 1.0f : 0.0f);
+		vec4_set(&fx, op.dissolve, op.dissolveInvert ? 1.0f : 0.0f, static_cast<float>(taps), 0.0f);
+	} else {
+		vec4_zero(&grid);
+		vec4_zero(&opts);
+		vec4_set(&fx, -1.0f, 0.0f, 1.0f, 0.0f);
+	}
+	gs_effect_set_vec4(pPixelGrid_, &grid);
+	gs_effect_set_vec4(pPixelOpts_, &opts);
+	gs_effect_set_vec4(pPixelFx_, &fx);
+}
+
 void GpuCompositor::drawImage(const DrawOp &op, gs_texture_t *tex)
 {
 	gs_effect_set_texture(pImage_, tex);
@@ -132,6 +163,9 @@ void GpuCompositor::drawImage(const DrawOp &op, gs_texture_t *tex)
 	gs_effect_set_vec4(pClip_, &clip);
 	gs_effect_set_vec2(pFade_, &fade);
 	setCuts(op);
+	setPixel(op, tex);
+	if (pVideoNeedsSrgbEncode_)
+		gs_effect_set_float(pVideoNeedsSrgbEncode_, 0.0f); // read only on the video path, but always given a value
 
 	gs_matrix_push();
 	if (std::fabs(op.rotation) > 0.0001f) {
@@ -209,6 +243,7 @@ void GpuCompositor::drawVideo(const DrawOp &op, gs_texture_t *tex, bool needsSrg
 	vec4_set(&tint, op.color.r, op.color.g, op.color.b, op.color.a);
 	gs_effect_set_vec4(pColor_, &tint);
 	setCuts(op);
+	setPixel(op, tex);
 
 	gs_matrix_push();
 	gs_matrix_translate3f(op.dst.x, op.dst.y, 0.0f);

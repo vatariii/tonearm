@@ -61,6 +61,19 @@ struct DrawOp {
 	int featherEdge = 0;     // 0 none, 1 right, 2 bottom
 	float focusY = 0.5f;     // Video: vertical anchor of the cover crop
 	float feather = 0;
+
+	// Image and Video: Arcade's live pixel treatment (core/pixel_art.hpp). With
+	// pixelCells > 0 the content is resampled on a pixelCells x pixelCells grid that
+	// tiles `pixelRect` exactly; every cell is one flat, area-averaged color, so the
+	// enlargement is nearest-neighbour by construction. Applied on the GPU to every
+	// displayed frame; `dissolve` keeps only part of the cells (track changes).
+	int pixelCells = 0;
+	int pixelMode = 0;          // 0 original pixels, 1 pixelated, 2 pixelated + limited palette
+	bool pixelDither = false;   // palette mode only
+	bool pixelNotch = false;    // cut the four corner cells
+	Rect pixelRect;
+	float dissolve = -1.0f;     // < 0 off; else cells whose hash is below it are kept
+	bool dissolveInvert = false; // keep the complementary cells instead
 };
 
 // Moves every position in an op (destination, rects, clip, cuts, arc center).
@@ -156,6 +169,10 @@ private:
 	HalfPlane screenPlane(const HalfPlane &h, Vec2 center = {}, float scale = 1.0f, Vec2 shift = {}) const;
 	// Apex, Halo, Frequency and Chromatic (scene_collection.cpp).
 	void buildCollectionFrame(double t, std::vector<DrawOp> &out);
+	// Arcade (scene_arcade.cpp).
+	void buildArcadeFrame(double t, std::vector<DrawOp> &out);
+	// Length of the current transition in seconds (Arcade's track change is shorter).
+	double transitionDuration() const;
 	void updateCollection(float dt, const SceneInput &in);
 	double duration(double baseMs) const;
 	uint64_t lastProvidedKey() const;

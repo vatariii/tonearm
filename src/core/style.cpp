@@ -20,6 +20,7 @@ const std::vector<PresetInfo> &presetList()
 		{"halo", "Halo"},
 		{"frequency", "Frequency"},
 		{"chromatic", "Chromatic"},
+		{"arcade", "Arcade"},
 	};
 	return list;
 }
@@ -71,6 +72,8 @@ const char *compositionId(Composition c)
 		return "frequency";
 	case Composition::Chromatic:
 		return "chromatic";
+	case Composition::Arcade:
+		return "arcade";
 	}
 	return "glass";
 }
@@ -93,7 +96,85 @@ Composition compositionFromId(const std::string &id)
 		return Composition::Frequency;
 	if (id == "chromatic")
 		return Composition::Chromatic;
+	if (id == "arcade")
+		return Composition::Arcade;
 	return Composition::Glass;
+}
+
+const char *arcadeArtId(ArcadeArt a)
+{
+	switch (a) {
+	case ArcadeArt::Original:
+		return "original";
+	case ArcadeArt::Pixelated:
+		return "pixelated";
+	case ArcadeArt::Palette:
+		return "palette";
+	}
+	return "pixelated";
+}
+
+ArcadeArt arcadeArtFromId(const std::string &id)
+{
+	if (id == "original")
+		return ArcadeArt::Original;
+	if (id == "palette")
+		return ArcadeArt::Palette;
+	return ArcadeArt::Pixelated;
+}
+
+const char *arcadeDetailId(ArcadeDetail d)
+{
+	switch (d) {
+	case ArcadeDetail::Fine:
+		return "fine";
+	case ArcadeDetail::Classic:
+		return "classic";
+	case ArcadeDetail::Chunky:
+		return "chunky";
+	}
+	return "classic";
+}
+
+ArcadeDetail arcadeDetailFromId(const std::string &id)
+{
+	if (id == "fine")
+		return ArcadeDetail::Fine;
+	if (id == "chunky")
+		return ArcadeDetail::Chunky;
+	return ArcadeDetail::Classic;
+}
+
+const char *arcadeThemeId(ArcadeTheme t)
+{
+	switch (t) {
+	case ArcadeTheme::Scarlet:
+		return "scarlet";
+	case ArcadeTheme::Album:
+		return "album";
+	case ArcadeTheme::Custom:
+		return "custom";
+	}
+	return "scarlet";
+}
+
+ArcadeTheme arcadeThemeFromId(const std::string &id)
+{
+	if (id == "album")
+		return ArcadeTheme::Album;
+	if (id == "custom")
+		return ArcadeTheme::Custom;
+	return ArcadeTheme::Scarlet;
+}
+
+const char *arcadeCadenceId(ArcadeCadence c)
+{
+	return c == ArcadeCadence::Retro12 ? "12fps" : "native";
+}
+
+ArcadeCadence arcadeCadenceFromId(const std::string &id)
+{
+	return id == "12fps" ? ArcadeCadence::Retro12 : ArcadeCadence::Native;
 }
 
 void defaultSize(Composition c, LayoutMode layout, int &w, int &h)
@@ -107,11 +188,13 @@ void defaultSize(Composition c, LayoutMode layout, int &w, int &h)
 	static const Sizes halo{500, 100, 640, 180, 380, 320, 500};
 	static const Sizes freq{520, 100, 680, 188, 380, 320, 500};
 	static const Sizes chroma{520, 116, 640, 200, 380, 320, 500};
+	static const Sizes arc{500, 112, 640, 196, 380, 320, 500};
 	switch (c) {
 	case Composition::Apex: sz = &apex; break;
 	case Composition::Halo: sz = &halo; break;
 	case Composition::Frequency: sz = &freq; break;
 	case Composition::Chromatic: sz = &chroma; break;
+	case Composition::Arcade: sz = &arc; break;
 	default: break;
 	}
 	if (sz) {
@@ -397,10 +480,46 @@ static Style chromatic()
 	return s;
 }
 
+// A late 16-bit HUD for the Scarlet Arcade scenes: a near-black plum panel with a
+// pixel-step silhouette and inset bevel, the cover drawn as live pixel art and a warm
+// segmented track. The plain text faces keep titles readable in any language; the
+// time readout uses Tonearm's own pixel numerals.
+static Style arcade()
+{
+	Style s;
+	s.presetId = "arcade";
+	s.composition = Composition::Arcade;
+	s.cornerRadius = 0;               // the silhouette is stepped in whole pixels instead
+	s.surfaceOpacity = 0.96f;
+	s.backdropBlur = 0;
+	s.shadowStrength = 0.32f;
+	s.borderOpacity = 0.5f;           // bevel and inset frame strength
+	s.glowStrength = 0.4f;            // the track's warm light
+	s.artworkBackground = false;
+	s.surfaceColor = scarlet::plum();
+	s.artworkRadius = 0;
+	s.artworkShadow = 0;
+	s.titleFont = {"IBM Plex Sans", 600, false, typeTitle, 0.0f, false, false};
+	s.artistFont = {"IBM Plex Sans", 400, false, typeBody - 1, 0.01f, false, false};
+	s.albumFont = {"IBM Plex Mono", 500, false, typeCaption + 1, 0.0f, false, false};
+	s.timeFont = {"IBM Plex Mono", 500, false, typeCaption, 0.0f, true, false};
+	s.titleColor = Color::hex("#f8eee9");
+	s.artistColor = Color::hex("#ead2d6e0");
+	s.albumColor = Color::hex("#c9a9b4b8");
+	s.accentMode = AccentMode::Custom; // Scarlet theme: the fixed palette, not the cover's
+	s.accentColor = scarlet::rose();
+	s.progressHeight = 4;
+	s.progressGlow = 0.35f;
+	s.noise = 0;                      // flat pixel fills, no grain
+	return s;
+}
+
 Style makePreset(const std::string &id, LayoutMode layout)
 {
 	Style s;
-	if (id == "apex")
+	if (id == "arcade")
+		s = arcade();
+	else if (id == "apex")
 		s = apex();
 	else if (id == "halo")
 		s = halo();
@@ -438,6 +557,12 @@ Style makePreset(const std::string &id, LayoutMode layout)
 		s.artistFont.sizePx = std::round(s.artistFont.sizePx * 0.92f);
 		s.progressHeight = std::min(s.progressHeight, s.composition == Composition::Apex ? 4.0f : 3.0f);
 	}
+
+	// Every preset's text is set a little larger than the type scale, for readability
+	// on stream. Sizes stay on half pixels; the Text size setting scales on top of this.
+	const float textScale = layout == LayoutMode::CompactHorizontal ? kPresetTextScaleCompact : kPresetTextScale;
+	for (FontSpec *f : {&s.titleFont, &s.artistFont, &s.albumFont, &s.timeFont})
+		f->sizePx = std::round(f->sizePx * textScale * 2.0f) / 2.0f;
 	return s;
 }
 

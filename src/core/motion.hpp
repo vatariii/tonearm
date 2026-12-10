@@ -27,6 +27,11 @@ MotionQuality effectiveMotionQuality(MotionQuality selection, float artworkMaxDi
 // Deliberately supports 60 FPS source media without skipping every other frame.
 bool shouldCaptureMotionFrame(double currentSec, double previousSec, double maxFps = 60.0);
 
+// Arcade's sprite cadence: one copy per slot of a fixed 1/fps grid of the render clock,
+// so each frame is held for exactly one slot whatever the display rate. `previousSec`
+// below zero means nothing has been captured yet.
+bool motionCadenceDue(double currentSec, double previousSec, double fps);
+
 // Lowercase, accent-folded, punctuation-free form used for comparisons.
 std::string normalizeName(const std::string &s);
 

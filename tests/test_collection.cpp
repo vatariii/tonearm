@@ -48,7 +48,7 @@ int cutImages(const std::vector<DrawOp> &ops)
 TEST("collection: preset ids are appended, round-trip, and unknown ids fall back")
 {
 	const auto &list = presetList();
-	CHECK(list.size() == 9);
+	CHECK(list.size() == 10); // Arcade (test_arcade.cpp) is appended after these nine
 	const char *order[] = {"glass", "minimal", "neon", "editorial", "turntable", "apex", "halo", "frequency", "chromatic"};
 	for (size_t i = 0; i < 9 && i < list.size(); ++i)
 		CHECK(std::string(list[i].id) == order[i]);
@@ -72,6 +72,21 @@ TEST("collection: default sizes keep title and artist in every layout")
 			const std::string what = std::string(id) + "/" + layoutId(lm);
 			CHECK_MSG(L.title.visible && L.artist.visible, what);
 			CHECK_MSG(L.artVisible, what);
+		}
+}
+
+TEST("presets: default sizes keep the album line at the preset text scale")
+{
+	// Apex and Chromatic Expanded are designed as two-line cards; every other larger
+	// layout shows the album at its own default size.
+	for (const PresetInfo &p : presetList())
+		for (LayoutMode lm : {LayoutMode::ExpandedHorizontal, LayoutMode::Square, LayoutMode::Vertical}) {
+			const std::string id = p.id;
+			if (lm == LayoutMode::ExpandedHorizontal && (id == "apex" || id == "chromatic"))
+				continue;
+			const Layout L = computeLayout(makePreset(id, lm), full());
+			const std::string what = id + "/" + layoutId(lm);
+			CHECK_MSG(L.title.visible && L.artist.visible && L.album.visible, what);
 		}
 }
 

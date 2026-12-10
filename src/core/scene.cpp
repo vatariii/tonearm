@@ -47,6 +47,8 @@ Choreography choreographyFor(Composition c)
 		return {0.34f, 0.28f, {0, -4}, {0, 7}, 0.97f, stagger};
 	case Composition::Chromatic:
 		return {0.36f, 0.26f, {0, -5}, {0, 10}, 0.96f, stagger * 1.1f};
+	case Composition::Arcade:
+		return {0.40f, 0.30f, {0, 0}, {0, 0}, 1.0f, 0.0f}; // stepped fades, no sub-pixel travel
 	}
 	return {0.38f, 0.26f, {0, -6}, {0, 9}, 0.94f, stagger};
 }
@@ -90,6 +92,7 @@ void translateOp(DrawOp &op, float dx, float dy)
 			h = translated(h, dx, dy);
 	op.center.x += dx;
 	op.center.y += dy;
+	op.pixelRect = op.pixelRect.translated(dx, dy);
 }
 
 Scene::Scene(const Style &style) : style_(style) {}
@@ -100,6 +103,14 @@ void Scene::setStyle(const Style &style)
 	++styleVersion_;
 	if (hasDesired_)
 		desiredKey_ = mixKey(desired_.identity, desired_.artworkHash, styleVersion_);
+}
+
+double Scene::transitionDuration() const
+{
+	if (transitionKind_ == TransitionKind::Track)
+		// Arcade's stepped pixel dissolve is short by design (about 320 ms at 100 % speed).
+		return duration(style_.composition == Composition::Arcade ? 320.0 : durTrack);
+	return transitionKind_ == TransitionKind::Artwork ? duration(durEmphasis) : duration(durQuick);
 }
 
 double Scene::duration(double baseMs) const
@@ -266,10 +277,7 @@ void Scene::update(double t, const SceneInput &in)
 
 	// Drop the outgoing deck once its transition finishes.
 	if (prev_.layers) {
-		const double d = transitionKind_ == TransitionKind::Track ? duration(durTrack)
-				 : transitionKind_ == TransitionKind::Artwork ? duration(durEmphasis)
-									     : duration(durQuick);
-		if (t - transitionStart_ >= d)
+		if (t - transitionStart_ >= transitionDuration())
 			prev_ = {};
 	}
 
@@ -618,6 +626,10 @@ void Scene::buildFrame(double t, std::vector<DrawOp> &out)
 	out.clear();
 	if (!cur_.layers || appear_ <= 0.001f)
 		return;
+	if (style_.composition == Composition::Arcade) {
+		buildArcadeFrame(t, out);
+		return;
+	}
 	if (isCollection(style_.composition)) {
 		buildCollectionFrame(t, out);
 		return;

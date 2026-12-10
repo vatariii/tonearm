@@ -40,6 +40,7 @@ private:
 	void drawVideo(const DrawOp &op, gs_texture_t *tex, bool needsSrgbEncode);
 	void drawArc(const DrawOp &op);
 	void setCuts(const DrawOp &op);
+	void setPixel(const DrawOp &op, gs_texture_t *tex);
 	void collect();
 
 	gs_effect_t *effect_ = nullptr;
@@ -48,6 +49,7 @@ private:
 		    *pArc_ = nullptr;
 	gs_eparam_t *pVRadius_ = nullptr, *pVClip_ = nullptr, *pVClipRadius_ = nullptr, *pVFeather_ = nullptr,
 		  *pVideoNeedsSrgbEncode_ = nullptr;
+	gs_eparam_t *pPixelGrid_ = nullptr, *pPixelOpts_ = nullptr, *pPixelFx_ = nullptr;
 	gs_eparam_t *pImage_ = nullptr, *pOpacity_ = nullptr, *pDst_ = nullptr, *pClip_ = nullptr, *pFade_ = nullptr,
 		    *pUseClip_ = nullptr, *pColor_ = nullptr, *pRectSize_ = nullptr, *pHalf_ = nullptr, *pRadius_ = nullptr,
 		    *pSoftness_ = nullptr;
