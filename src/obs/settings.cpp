@@ -140,6 +140,18 @@ void updateColorVisibility(obs_properties_t *props, obs_data_t *settings)
 	obs_property_set_visible(obs_properties_get(props, "arcade_dither"), arcade && !strcmp(obs_data_get_string(settings, "arcade_art"), "palette"));
 }
 
+// The audio group serves Frequency (bands) and Oscillo (waveform); smoothing, peak
+// markers and the band note only mean something for Frequency.
+void audioGroupVisibility(obs_properties_t *props, const char *preset)
+{
+	const bool freq = preset && !strcmp(preset, "frequency");
+	const bool osc = preset && !strcmp(preset, "oscillo");
+	obs_property_set_visible(obs_properties_get(props, "group_frequency"), freq || osc);
+	for (const char *name : {"freq_smoothing", "freq_peaks", "freq_note"})
+		obs_property_set_visible(obs_properties_get(props, name), freq);
+	obs_property_set_visible(obs_properties_get(props, "osc_note"), osc);
+}
+
 bool onPresetOrLayoutChanged(void *priv, obs_properties_t *props, obs_property_t *, obs_data_t *settings)
 {
 	(void)priv;
@@ -150,8 +162,9 @@ bool onPresetOrLayoutChanged(void *priv, obs_properties_t *props, obs_property_t
 	const bool glass = !strcmp(preset, "glass") || !strcmp(preset, "editorial");
 	obs_property_set_visible(obs_properties_get(props, "blur"), glass);
 	obs_property_set_visible(obs_properties_get(props, "glow"),
-				 !strcmp(preset, "neon") || !strcmp(preset, "apex") || !strcmp(preset, "halo") || !strcmp(preset, "frequency"));
-	obs_property_set_visible(obs_properties_get(props, "group_frequency"), !strcmp(preset, "frequency"));
+				 !strcmp(preset, "neon") || !strcmp(preset, "apex") || !strcmp(preset, "halo") || !strcmp(preset, "frequency") ||
+					 !strcmp(preset, "oscillo"));
+	audioGroupVisibility(props, preset);
 	obs_property_set_visible(obs_properties_get(props, "group_arcade"), !strcmp(preset, "arcade"));
 	updateColorVisibility(props, settings);
 	return true;
@@ -796,7 +809,7 @@ obs_properties_t *buildProperties(PropertiesContext *ctx)
 		obs_property_set_visible(obs_properties_get(props, "group_arcade"), preset && !strcmp(preset, "arcade"));
 	}
 
-	// --- Frequency (shown only for the Frequency preset) ---------------------
+	// --- Audio (shown only for the Frequency and Oscillo presets) -------------
 	{
 		obs_properties_t *freq = obs_properties_create();
 		obs_property_t *src = obs_properties_add_list(freq, "freq_source", T_("Freq.Source"), OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
@@ -822,9 +835,10 @@ obs_properties_t *buildProperties(PropertiesContext *ctx)
 		obs_property_int_set_suffix(p, "%");
 		obs_properties_add_bool(freq, "freq_peaks", T_("Freq.Peaks"));
 		obs_properties_add_text(freq, "freq_note", T_("Freq.Note"), OBS_TEXT_INFO);
+		obs_properties_add_text(freq, "osc_note", T_("Osc.Note"), OBS_TEXT_INFO);
 		obs_properties_add_group(props, "group_frequency", T_("Group.Frequency"), OBS_GROUP_NORMAL, freq);
 		const char *preset = settings ? obs_data_get_string(settings, "preset") : "";
-		obs_property_set_visible(obs_properties_get(props, "group_frequency"), preset && !strcmp(preset, "frequency"));
+		audioGroupVisibility(props, preset);
 	}
 
 	// --- Behavior -----------------------------------------------------------

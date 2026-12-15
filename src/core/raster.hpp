@@ -81,6 +81,13 @@ struct LayerSet {
 	LayerImage artOverlay;
 	LayerImage title, artist, album, source;
 	bool placeholder = false;
+
+	// Studio presets (raster_studio.cpp): parts the scene moves on their own (reel hub,
+	// disc, case, Parallax planes, Capsule's small cover), the resting Capsule's text and
+	// per-preset tones (documented in raster_studio.hpp).
+	LayerImage parts[3];
+	LayerImage pillTitle, pillArtist;
+	Color tones[4];
 };
 
 struct TimeLayers {

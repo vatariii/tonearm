@@ -188,6 +188,7 @@ int main(int argc, char **argv)
 		in.now = at(t);
 		audio.advance(t);
 		in.spectrum = audio.frame;
+		in.wave = audio.wave;
 		scene.update(t, in);
 		if (auto req = scene.layerRequest()) {
 			scene.provideLayers(req->key, rasterizeLayers(req->style, req->content, *text));

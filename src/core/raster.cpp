@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "raster.hpp"
 #include "raster_collection.hpp"
+#include "raster_studio.hpp"
 
 #include "motion.hpp"
 #include "pixel_font.hpp"
@@ -362,9 +363,11 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 	Image surface(W, H);
 	const Rect card = L.card;
 	// Editorial bakes its cover into the surface, so it still paints the card at 0% to keep the art.
-	const bool drawSurface = s.showSurface || (comp == Composition::Editorial && L.artVisible);
+	// Capsule's body is drawn analytically by the scene (it morphs between island and pill).
+	const bool drawSurface = (s.showSurface || (comp == Composition::Editorial && L.artVisible)) && comp != Composition::Capsule;
+	const bool studio = isStudio(comp);
 	if (drawSurface) {
-		if (s.showSurface && s.shadowStrength > 0 && L.cardShape.empty()) {
+		if (s.showSurface && s.shadowStrength > 0 && L.cardShape.empty() && !studio) {
 			const float k = s.shadowStrength;
 			// Two shadows: a tight contact shadow and a broad ambient one.
 			dropShadow(surface, card, L.cardRadius, 3.0f * u, 1.0f * u, Color{0, 0, 0, 0.28f * k});
@@ -419,7 +422,8 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 			multiplyAlpha(cardImg, opacity);
 
 		// Tone behind the text, measured from the actual pixels for contrast decisions.
-		{
+		// A studio card can collapse to nothing on a degenerate canvas; keep the dark default.
+		if (cardImg.width() > 0 && cardImg.height() > 0) {
 			const Rect tc = localRect(L.textColumn, card);
 			const int tx = std::clamp(static_cast<int>(tc.x), 0, cardImg.width() - 1);
 			const int ty = std::clamp(static_cast<int>(tc.y), 0, cardImg.height() - 1);
@@ -448,7 +452,8 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 		}
 		place(surface, cardImg, card, full);
 	} else {
-		set->surfaceTone = Color{0.06f, 0.06f, 0.07f, 1};
+		set->surfaceTone = comp == Composition::Capsule ? Color{s.surfaceColor.r, s.surfaceColor.g, s.surfaceColor.b, 1}
+								: Color{0.06f, 0.06f, 0.07f, 1};
 	}
 	set->surface.image = share(std::move(surface));
 	set->surface.id = nextImageId();
@@ -567,6 +572,11 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 		m.radius = artBaked ? 0.0f : L.artRadius;
 		m.clip = card;
 		m.clipRadius = L.cardRadius;
+		if (studio) {
+			// Studio covers may sit past the card (Aura, Cutout, Jewel); they carry their own mask.
+			m.clip = full;
+			m.clipRadius = 0;
+		}
 		if (artBaked) {
 			const bool side = L.artPlacement == ArtPlacement::FullBleedLeft;
 			m.featherEdge = side ? 1 : 2;
@@ -627,14 +637,34 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 		set->accent = ensureContrast(set->accent, tone, 3.0f);
 	set->trackColor = titleC.withAlpha(comp == Composition::Minimal ? 0.18f : 0.2f);
 	set->timeColor = legible(s.artistColor.withAlpha(std::max(0.62f, s.artistColor.a * 0.85f)), tone, 4.5f);
+	if (studio)
+		studioColors(s, *set, titleC, artistC, albumC);
 
 	// --- Text ----------------------------------------------------------------
 	const bool marquee = s.marquee && !s.reducedMotion;
 	const bool neonGlow = comp == Composition::Neon && s.glowStrength > 0;
-	const int glowPad = neonGlow ? static_cast<int>(std::ceil(10 * u)) : static_cast<int>(std::ceil(2 * u));
-	set->title = textLayer(te, c.title, L.title, titleC, marquee, glowPad, s, set->accent, neonGlow ? 0.55f * s.glowStrength : 0, u);
-	set->artist = textLayer(te, c.artist, L.artist, artistC, marquee, glowPad, s, set->accent, 0, u);
-	set->album = textLayer(te, c.album, L.album, albumC, marquee, glowPad, s, set->accent, 0, u);
+	// Cutout floats type over an unknown scene: a soft dark halo carries its contrast.
+	const bool halo = comp == Composition::Cutout;
+	const int glowPad = neonGlow || halo ? static_cast<int>(std::ceil(10 * u)) : static_cast<int>(std::ceil(2 * u));
+	const Color haloTint{0, 0, 0, 1};
+	set->title = textLayer(te, c.title, L.title, titleC, marquee, glowPad, s, halo ? haloTint : set->accent,
+			       neonGlow ? 0.55f * s.glowStrength : (halo ? 0.62f : 0.0f), u);
+	set->artist = textLayer(te, c.artist, L.artist, artistC, marquee, glowPad, s, halo ? haloTint : set->accent, halo ? 0.62f : 0.0f, u);
+	set->album = textLayer(te, c.album, L.album, albumC, marquee, glowPad, s, halo ? haloTint : set->accent, halo ? 0.62f : 0.0f, u);
+	if (comp == Composition::Capsule) {
+		// The resting island's own line(s), set at the pill's size.
+		set->pillTitle = textLayer(te, c.title, L.pillTitle, titleC, marquee, glowPad, s, set->accent, 0, u);
+		set->pillArtist = textLayer(te, c.artist, L.pillArtist, artistC, marquee, glowPad, s, set->accent, 0, u);
+		if (L.artVisible && !L.pillArt.empty() && !set->placeholder) {
+			const int side = std::max(4, static_cast<int>(std::lround(L.pillArt.w)));
+			Image small = artworkImage(c, set->palette, side, side, L.artFocusY);
+			applyRoundedMask(small, std::round(side * 0.3f));
+			set->parts[0].image = share(std::move(small));
+			set->parts[0].id = nextImageId();
+			set->parts[0].dst = {L.pillArt.x, L.pillArt.y, static_cast<float>(side), static_cast<float>(side)};
+			set->parts[0].box = set->parts[0].dst;
+		}
+	}
 	if (s.showSourceApp && L.source.visible && !c.sourceName.empty())
 		set->source = textLayer(te, c.sourceName, L.source, set->timeColor, false, glowPad, s, set->accent, 0, u);
 	return set;
@@ -647,13 +677,20 @@ TimeLayers rasterizeTimes(const Style &s, const LayerSet &set, int elapsedSec, i
 	t.remainingSec = remainingSec;
 	t.layerSerial = set.serial;
 	const Layout &L = set.layout;
+	const bool halo = s.composition == Composition::Cutout;
 	auto make = [&](const TextBox &box, const std::string &str, bool alignRight) {
 		LayerImage li;
 		if (!box.visible)
 			return li;
-		TextRun run = te.render(str, box.font, set.timeColor, 0, false, 2);
+		TextRun run = te.render(str, box.font, set.timeColor, 0, false, halo ? static_cast<int>(std::ceil(9 * L.unit)) : 2);
 		if (run.image.empty())
 			return li;
+		if (halo) {
+			Image withGlow(run.image.width(), run.image.height());
+			glow(withGlow, run.image, 0, 0, 5.0f * L.unit, Color{0, 0, 0, 1}, 0.6f);
+			composite(withGlow, run.image, 0, 0);
+			run.image = std::move(withGlow);
+		}
 		float x = alignRight ? box.rect.right() - run.metrics.width : box.rect.x;
 		const float y = box.rect.y + std::round((box.rect.h - run.metrics.lineHeight) * 0.5f);
 		li.dst = {std::round(x) - run.pad, y - run.pad, (float)run.image.width(), (float)run.image.height()};

@@ -191,6 +191,10 @@ Layout computeLayoutUnchecked(const Style &s, const LayoutContent &content)
 	const bool art = s.showArtwork && c.hasArtwork;
 	const Composition comp = s.composition;
 
+	if (isStudio(comp)) {
+		layoutStudio(L, s, c);
+		return L;
+	}
 	if (comp == Composition::Apex || comp == Composition::Halo || comp == Composition::Frequency || comp == Composition::Chromatic ||
 	    comp == Composition::Arcade) {
 		layoutCollection(L, s, c);
@@ -438,6 +442,13 @@ bool sameSurfaceGeometry(const Layout &a, const Layout &b)
 	for (size_t i = 0; i < a.cardShape.size(); ++i)
 		if (!same(a.cardShape[i].x, b.cardShape[i].x) || !same(a.cardShape[i].y, b.cardShape[i].y))
 			return false;
+	if (a.panelSilhouette != b.panelSilhouette || a.panels.size() != b.panels.size() || a.notches.size() != b.notches.size())
+		return false;
+	for (size_t i = 0; i < a.panels.size(); ++i) {
+		const Rect &p = a.panels[i].rect, &q = b.panels[i].rect;
+		if (!same(p.x, q.x) || !same(p.y, q.y) || !same(p.w, q.w) || !same(p.h, q.h))
+			return false;
+	}
 	return true;
 }
 

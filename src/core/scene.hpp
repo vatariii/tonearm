@@ -4,6 +4,7 @@
 #include "raster.hpp"
 #include "shapes.hpp"
 #include "spectrum.hpp"
+#include "waveform.hpp"
 
 #include <memory>
 #include <optional>
@@ -92,6 +93,8 @@ struct SceneInput {
 	MotionFrame motion;
 	// Frequency preset: band levels of the selected audio source (inactive when none).
 	SpectrumFrame spectrum;
+	// Oscillo preset: the triggered waveform of the selected audio source (inactive when none).
+	WaveFrame wave;
 };
 
 struct LayerRequest {
@@ -171,6 +174,11 @@ private:
 	void buildCollectionFrame(double t, std::vector<DrawOp> &out);
 	// Arcade (scene_arcade.cpp).
 	void buildArcadeFrame(double t, std::vector<DrawOp> &out);
+	// The twenty studio presets (scene_studio.cpp).
+	void buildStudioFrame(double t, std::vector<DrawOp> &out);
+	void buildCapsuleFrame(double t, std::vector<DrawOp> &out);
+	void updateStudio(double t, float dt, const SceneInput &in, bool resuming);
+	bool studioAnimating() const;
 	// Length of the current transition in seconds (Arcade's track change is shorter).
 	double transitionDuration() const;
 	void updateCollection(float dt, const SceneInput &in);
@@ -218,6 +226,19 @@ private:
 	// Frequency meter (display ballistics run on the render clock)
 	SpectrumMeter meter_;
 	bool spectrumActive_ = false;
+
+	// Studio presets. Every one of these only drives GPU parameters.
+	float capsuleM_ = 0;          // Capsule: 0 resting pill .. 1 open island
+	double capsuleOpenUntil_ = -1; // Capsule: stay open until (seconds)
+	PlaybackStatus studioLastStatus_ = PlaybackStatus::Unknown;
+	float reelAngle_[2] = {0, 0}; // Cassette hubs
+	float reelSpin_ = 0;          // 0..1 of full tape speed (eases with play/pause)
+	float discAngle_ = 0;         // Jewel disc
+	float discSpin_ = 0;
+	WaveFrame wave_;              // Oscillo: the trace as displayed (held, bounded cadence)
+	double waveAt_ = -1e9;
+	float waveLevel_ = 0;         // fades the trace to a flat line when the source goes quiet
+	bool waveActive_ = false;
 
 	// Animated artwork
 	float videoMix_ = 0;

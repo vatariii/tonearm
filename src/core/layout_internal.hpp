@@ -24,5 +24,7 @@ void baseUnit(const Style &s, float &u);
 // Apex, Halo, Frequency, Chromatic and Arcade (src/core/layout_collection.cpp). `L` already
 // holds the unit, the canvas size, the shadow margin and the card rect.
 void layoutCollection(Layout &L, const Style &s, LayoutContent &c);
+// The twenty studio presets (src/core/layout_studio.cpp), same contract.
+void layoutStudio(Layout &L, const Style &s, LayoutContent &c);
 
 } // namespace tonearm

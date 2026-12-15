@@ -6,7 +6,7 @@ Every setting applies immediately and shows in the preview at the top of the pro
 
 | Setting | What it does |
 |---|---|
-| **Preset** | Glass, Minimal, Neon, Editorial, Turntable, Apex, Halo, Frequency, Chromatic or Arcade. Changing the preset resets the visual settings below to that preset's values but keeps your width and height. |
+| **Preset** | Glass, Minimal, Neon, Editorial, Turntable, Apex, Halo, Frequency, Chromatic, Arcade, Capsule, Mosaic, Aura, Gallery, Index, Column, Cassette, Jewel, Radio, Terminal, Broadcast, Metro, Paper, Kinetic, Oscillo, Duotone, Parallax, Cutout, Cinema or Ticket. Changing the preset resets the visual settings below to that preset's values but keeps your width and height. |
 | **Layout** | Compact, Expanded, Square or Vertical. Changing the layout also resets the size to the layout's recommended size. |
 | **Width / Height** | The source's size in pixels. Type, spacing and radii scale with it, so a 1200 × 392 expanded card looks like a sharper 600 × 196 one. Horizontal layouts may grow wider without the text growing. |
 | **Reset size for this layout** | Restores the recommended size for the current preset and layout. |
@@ -30,6 +30,26 @@ Every setting applies immediately and shows in the preview at the top of the pro
 | Frequency | 520 × 100 | 680 × 188 | 380 × 380 | 320 × 500 |
 | Chromatic | 520 × 116 | 640 × 200 | 380 × 380 | 320 × 500 |
 | Arcade | 500 × 112 | 640 × 196 | 380 × 380 | 320 × 500 |
+| Capsule | 520 × 120 | 640 × 212 | 380 × 380 | 320 × 440 |
+| Mosaic | 520 × 120 | 660 × 196 | 380 × 380 | 320 × 520 |
+| Aura | 520 × 124 | 660 × 204 | 380 × 380 | 320 × 470 |
+| Gallery | 520 × 124 | 660 × 212 | 380 × 380 | 320 × 450 |
+| Index | 520 × 112 | 640 × 188 | 380 × 380 | 320 × 450 |
+| Column | 520 × 116 | 660 × 200 | 400 × 400 | 320 × 460 |
+| Cassette | 520 × 128 | 640 × 232 | 380 × 380 | 320 × 520 |
+| Jewel | 520 × 124 | 660 × 212 | 380 × 380 | 320 × 420 |
+| Radio | 540 × 124 | 680 × 212 | 380 × 380 | 320 × 520 |
+| Terminal | 520 × 112 | 660 × 196 | 380 × 380 | 320 × 450 |
+| Broadcast | 540 × 112 | 680 × 176 | 380 × 380 | 320 × 500 |
+| Metro | 520 × 120 | 660 × 196 | 380 × 380 | 320 × 450 |
+| Paper | 520 × 124 | 660 × 212 | 380 × 380 | 320 × 460 |
+| Kinetic | 540 × 120 | 680 × 204 | 380 × 380 | 320 × 520 |
+| Oscillo | 540 × 112 | 700 × 196 | 380 × 380 | 320 × 520 |
+| Duotone | 520 × 120 | 660 × 200 | 380 × 380 | 320 × 520 |
+| Parallax | 520 × 128 | 660 × 212 | 380 × 380 | 320 × 480 |
+| Cutout | 520 × 120 | 660 × 200 | 380 × 380 | 320 × 500 |
+| Cinema | 540 × 124 | 700 × 212 | 380 × 380 | 320 × 490 |
+| Ticket | 540 × 124 | 680 × 212 | 380 × 380 | 320 × 480 |
 
 The source includes room for the drop shadow, so the visible card is slightly smaller than these numbers.
 
@@ -91,14 +111,14 @@ Off by default. The full description is in [Animated artwork](animated-artwork.m
 
 These settings belong to the source, not to the look, so preset files don't include them. Reduce motion always shows the still cover.
 
-## Frequency
+## Audio
 
-Shown only for the Frequency preset. Frequency is the only preset that reacts to audio; every other preset ignores it.
+Shown only for the Frequency and Oscillo presets. They are the only presets that react to audio; every other preset ignores it and never subscribes to a source. Frequency draws spectrum bars; Oscillo draws the waveform of the same source as a trace. Smoothing and Peak markers apply to Frequency only.
 
 | Setting | What it does |
 |---|---|
-| **Audio source** | The OBS source whose audio moves the bars. The default is **None**, and the bars stay at rest until you pick one. The list shows every source that has audio. If the chosen source is deleted, the list shows **Missing source** with its old name until you pick another; a renamed source keeps working. |
-| **Sensitivity** | How tall the bars get for the same loudness, from 25% to 400%. |
+| **Audio source** | The OBS source whose audio moves the bars or the trace. The default is **None**, and the bars stay at rest until you pick one. The list shows every source that has audio. If the chosen source is deleted, the list shows **Missing source** with its old name until you pick another; a renamed source keeps working. |
+| **Sensitivity** | How tall the bars or the trace get for the same loudness, from 25% to 400%. |
 | **Smoothing** | How quickly the bars rise and fall. Higher is calmer. |
 | **Peak markers** | Small caps that hold each band's recent peak, then fall. |
 

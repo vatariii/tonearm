@@ -64,6 +64,7 @@ struct TonearmSource {
 	// the Frequency preset; it is released two seconds after the overlay is hidden.
 	std::string audioSource;
 	uint64_t audioTap = 0;
+	TapUse audioTapUse = TapUse::Spectrum; // what audioTap was subscribed for
 	AudioTapLease audioLease;
 	// Set while tick() skips the scene because OBS doesn't show the source; the first
 	// shown frame then lets the scene catch up without showing a stale card.
@@ -218,8 +219,10 @@ struct TonearmSource {
 		in.session = session;
 		in.now = now;
 		in.motion = motion.frame();
-		if (audioTap)
+		if (audioTap && audioTapUse == TapUse::Spectrum)
 			in.spectrum = AudioTaps::instance().frame(audioTap);
+		else if (audioTap)
+			in.wave = AudioTaps::instance().wave(audioTap);
 
 		if (auto r = worker->takeLayers())
 			scene->provideLayers(r->key, std::move(r->set));
@@ -241,10 +244,18 @@ struct TonearmSource {
 
 	void updateAudioTap(bool visible)
 	{
-		const bool keepable = style.composition == Composition::Frequency && !audioSource.empty();
+		// Only Frequency (band levels) and Oscillo (waveform) ever listen, and only to the
+		// source the user picked.
+		const bool keepable = usesAudio(style.composition) && !audioSource.empty();
+		const TapUse use = style.composition == Composition::Oscillo ? TapUse::Wave : TapUse::Spectrum;
+		if (audioTap && use != audioTapUse) {
+			AudioTaps::instance().unsubscribe(audioTap); // switched between the two presets
+			audioTap = 0;
+		}
 		switch (audioLease.update(t, visible && keepable, audioTap != 0, keepable)) {
 		case AudioTapLease::Action::Attach:
-			audioTap = AudioTaps::instance().subscribe(audioSource);
+			audioTap = AudioTaps::instance().subscribe(audioSource, use);
+			audioTapUse = use;
 			break;
 		case AudioTapLease::Action::Release:
 			AudioTaps::instance().unsubscribe(audioTap);

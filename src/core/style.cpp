@@ -21,6 +21,26 @@ const std::vector<PresetInfo> &presetList()
 		{"frequency", "Frequency"},
 		{"chromatic", "Chromatic"},
 		{"arcade", "Arcade"},
+		{"capsule", "Capsule"},
+		{"mosaic", "Mosaic"},
+		{"aura", "Aura"},
+		{"gallery", "Gallery"},
+		{"index", "Index"},
+		{"column", "Column"},
+		{"cassette", "Cassette"},
+		{"jewel", "Jewel"},
+		{"radio", "Radio"},
+		{"terminal", "Terminal"},
+		{"broadcast", "Broadcast"},
+		{"metro", "Metro"},
+		{"paper", "Paper"},
+		{"kinetic", "Kinetic"},
+		{"oscillo", "Oscillo"},
+		{"duotone", "Duotone"},
+		{"parallax", "Parallax"},
+		{"cutout", "Cutout"},
+		{"cinema", "Cinema"},
+		{"ticket", "Ticket"},
 	};
 	return list;
 }
@@ -74,6 +94,46 @@ const char *compositionId(Composition c)
 		return "chromatic";
 	case Composition::Arcade:
 		return "arcade";
+	case Composition::Capsule:
+		return "capsule";
+	case Composition::Mosaic:
+		return "mosaic";
+	case Composition::Aura:
+		return "aura";
+	case Composition::Gallery:
+		return "gallery";
+	case Composition::Index:
+		return "index";
+	case Composition::Column:
+		return "column";
+	case Composition::Cassette:
+		return "cassette";
+	case Composition::Jewel:
+		return "jewel";
+	case Composition::Radio:
+		return "radio";
+	case Composition::Terminal:
+		return "terminal";
+	case Composition::Broadcast:
+		return "broadcast";
+	case Composition::Metro:
+		return "metro";
+	case Composition::Paper:
+		return "paper";
+	case Composition::Kinetic:
+		return "kinetic";
+	case Composition::Oscillo:
+		return "oscillo";
+	case Composition::Duotone:
+		return "duotone";
+	case Composition::Parallax:
+		return "parallax";
+	case Composition::Cutout:
+		return "cutout";
+	case Composition::Cinema:
+		return "cinema";
+	case Composition::Ticket:
+		return "ticket";
 	}
 	return "glass";
 }
@@ -98,6 +158,46 @@ Composition compositionFromId(const std::string &id)
 		return Composition::Chromatic;
 	if (id == "arcade")
 		return Composition::Arcade;
+	if (id == "capsule")
+		return Composition::Capsule;
+	if (id == "mosaic")
+		return Composition::Mosaic;
+	if (id == "aura")
+		return Composition::Aura;
+	if (id == "gallery")
+		return Composition::Gallery;
+	if (id == "index")
+		return Composition::Index;
+	if (id == "column")
+		return Composition::Column;
+	if (id == "cassette")
+		return Composition::Cassette;
+	if (id == "jewel")
+		return Composition::Jewel;
+	if (id == "radio")
+		return Composition::Radio;
+	if (id == "terminal")
+		return Composition::Terminal;
+	if (id == "broadcast")
+		return Composition::Broadcast;
+	if (id == "metro")
+		return Composition::Metro;
+	if (id == "paper")
+		return Composition::Paper;
+	if (id == "kinetic")
+		return Composition::Kinetic;
+	if (id == "oscillo")
+		return Composition::Oscillo;
+	if (id == "duotone")
+		return Composition::Duotone;
+	if (id == "parallax")
+		return Composition::Parallax;
+	if (id == "cutout")
+		return Composition::Cutout;
+	if (id == "cinema")
+		return Composition::Cinema;
+	if (id == "ticket")
+		return Composition::Ticket;
 	return Composition::Glass;
 }
 
@@ -189,12 +289,52 @@ void defaultSize(Composition c, LayoutMode layout, int &w, int &h)
 	static const Sizes freq{520, 100, 680, 188, 380, 320, 500};
 	static const Sizes chroma{520, 116, 640, 200, 380, 320, 500};
 	static const Sizes arc{500, 112, 640, 196, 380, 320, 500};
+	static const Sizes stCapsule{520,120,640,212,380,320,440};
+	static const Sizes stMosaic{520,120,660,196,380,320,520};
+	static const Sizes stAura{520,124,660,204,380,320,470};
+	static const Sizes stGallery{520,124,660,212,380,320,450};
+	static const Sizes stIndex{520,112,640,188,380,320,450};
+	static const Sizes stColumn{520,116,660,200,400,320,460};
+	static const Sizes stCassette{520,128,640,232,380,320,520};
+	static const Sizes stJewel{520,124,660,212,380,320,420};
+	static const Sizes stRadio{540,124,680,212,380,320,520};
+	static const Sizes stTerminal{520,112,660,196,380,320,450};
+	static const Sizes stBroadcast{540,112,680,176,380,320,500};
+	static const Sizes stMetro{520,120,660,196,380,320,450};
+	static const Sizes stPaper{520,124,660,212,380,320,460};
+	static const Sizes stKinetic{540,120,680,204,380,320,520};
+	static const Sizes stOscillo{540,112,700,196,380,320,520};
+	static const Sizes stDuotone{520,120,660,200,380,320,520};
+	static const Sizes stParallax{520,128,660,212,380,320,480};
+	static const Sizes stCutout{520,120,660,200,380,320,500};
+	static const Sizes stCinema{540,124,700,212,380,320,490};
+	static const Sizes stTicket{540,124,680,212,380,320,480};
 	switch (c) {
 	case Composition::Apex: sz = &apex; break;
 	case Composition::Halo: sz = &halo; break;
 	case Composition::Frequency: sz = &freq; break;
 	case Composition::Chromatic: sz = &chroma; break;
 	case Composition::Arcade: sz = &arc; break;
+	case Composition::Capsule: sz = &stCapsule; break;
+	case Composition::Mosaic: sz = &stMosaic; break;
+	case Composition::Aura: sz = &stAura; break;
+	case Composition::Gallery: sz = &stGallery; break;
+	case Composition::Index: sz = &stIndex; break;
+	case Composition::Column: sz = &stColumn; break;
+	case Composition::Cassette: sz = &stCassette; break;
+	case Composition::Jewel: sz = &stJewel; break;
+	case Composition::Radio: sz = &stRadio; break;
+	case Composition::Terminal: sz = &stTerminal; break;
+	case Composition::Broadcast: sz = &stBroadcast; break;
+	case Composition::Metro: sz = &stMetro; break;
+	case Composition::Paper: sz = &stPaper; break;
+	case Composition::Kinetic: sz = &stKinetic; break;
+	case Composition::Oscillo: sz = &stOscillo; break;
+	case Composition::Duotone: sz = &stDuotone; break;
+	case Composition::Parallax: sz = &stParallax; break;
+	case Composition::Cutout: sz = &stCutout; break;
+	case Composition::Cinema: sz = &stCinema; break;
+	case Composition::Ticket: sz = &stTicket; break;
 	default: break;
 	}
 	if (sz) {
@@ -514,10 +654,372 @@ static Style arcade()
 	return s;
 }
 
+// --- The studio collection ---------------------------------------------------
+// Each design's look lives mostly in its layout, raster and scene code; the style holds
+// its type, surface defaults and colors. Only bundled faces: Inter, Inter Display,
+// IBM Plex Sans/Mono and EB Garamond (regular and italic only).
+static Style studioPreset(Composition c)
+{
+	Style s;
+	s.composition = c;
+	s.presetId = compositionId(c);
+	s.backdropBlur = 0;
+	s.noise = 0.008f;
+	s.progressHeight = 3;
+	const FontSpec plexTime{"IBM Plex Mono", 500, false, typeCaption, 0.0f, true, false};
+	switch (c) {
+	case Composition::Capsule:
+		// A small living object: a near-black island with one controlled accent.
+		s.cornerRadius = 999;
+		s.surfaceOpacity = 0.98f;
+		s.shadowStrength = 0.45f;
+		s.borderOpacity = 0.10f;
+		s.artworkBackground = false;
+		s.surfaceColor = Color::hex("#0b0b0d");
+		s.artworkRadius = radiusSm + 2;
+		s.artworkShadow = 0;
+		s.titleFont = {"Inter", 600, false, typeTitle, -0.008f, false, false};
+		s.artistFont = {"Inter", 500, false, typeBody - 1, 0.0f, false, false};
+		s.albumFont = {"Inter", 400, false, typeSmall, 0.0f, false, false};
+		s.timeFont = {"Inter", 500, false, typeCaption, 0.02f, true, false};
+		s.titleColor = Color::hex("#f6f6f4");
+		s.artistColor = Color::hex("#f6f6f49c");
+		s.albumColor = Color::hex("#f6f6f475");
+		break;
+	case Composition::Mosaic:
+		s.cornerRadius = radiusMd + 2;
+		s.surfaceOpacity = 0.96f;
+		s.shadowStrength = 0.4f;
+		s.borderOpacity = 0.08f;
+		s.artworkRadius = radiusMd + 2;
+		s.artworkShadow = 0.35f;
+		s.surfaceColor = Color::hex("#16171a");
+		s.titleFont = {"Inter", 600, false, typeTitle + 1, -0.008f, false, false};
+		s.artistFont = {"Inter", 500, false, typeBody - 1, 0.0f, false, false};
+		s.albumFont = {"Inter", 400, false, typeSmall, 0.0f, false, false};
+		s.timeFont = {"Inter", 600, false, typeCaption + 1, 0.01f, true, false};
+		s.titleColor = Color::hex("#f7f5f2");
+		s.artistColor = Color::hex("#f7f5f2bf");
+		s.albumColor = Color::hex("#f7f5f285");
+		break;
+	case Composition::Aura:
+		s.cornerRadius = radiusLg;
+		s.surfaceOpacity = 1.0f;
+		s.shadowStrength = 0.4f;
+		s.borderOpacity = 0.12f;
+		s.artworkRadius = radiusMd - 2;
+		s.artworkShadow = 0.55f;
+		s.titleFont = {"Inter", 600, false, typeTitle + 2, -0.01f, false, false};
+		s.artistFont = {"Inter", 500, false, typeBody, 0.0f, false, false};
+		s.albumFont = {"Inter", 400, false, typeSmall, 0.0f, false, false};
+		s.titleColor = Color::hex("#fffcf8");
+		s.artistColor = Color::hex("#fffcf8cc");
+		s.albumColor = Color::hex("#fffcf88f");
+		break;
+	case Composition::Gallery:
+		// Warm paper and a matted frame; type set like a wall caption.
+		s.cornerRadius = radiusXs;
+		s.surfaceOpacity = 1.0f;
+		s.shadowStrength = 0.4f;
+		s.borderOpacity = 0.0f;
+		s.artworkBackground = false;
+		s.surfaceColor = Color::hex("#efe9df");
+		s.artworkRadius = 0;
+		s.artworkShadow = 0.5f;
+		s.titleFont = {"EB Garamond", 400, false, typeHeadline + 3, 0.0f, false, false};
+		s.artistFont = {"Inter", 500, false, typeSmall + 0.5f, 0.06f, false, false};
+		s.albumFont = {"Inter", 400, false, typeCaption + 1, 0.04f, false, false};
+		s.timeFont = {"Inter", 500, false, typeCaption, 0.06f, true, false};
+		s.titleColor = Color::hex("#1d1a17");
+		s.artistColor = Color::hex("#1d1a17c4");
+		s.albumColor = Color::hex("#1d1a1794");
+		s.noise = 0.006f;
+		s.progressHeight = 1.5f;
+		break;
+	case Composition::Index:
+		s.cornerRadius = radiusSm - 2;
+		s.surfaceOpacity = 0.98f;
+		s.shadowStrength = 0.35f;
+		s.borderOpacity = 0.0f;
+		s.artworkBackground = false;
+		s.surfaceColor = Color::hex("#1b1c1e");
+		s.artworkRadius = 2;
+		s.artworkShadow = 0;
+		s.titleFont = {"IBM Plex Sans", 600, false, typeTitle, 0.0f, false, false};
+		s.artistFont = {"IBM Plex Sans", 500, false, typeBody - 1, 0.0f, false, false};
+		s.albumFont = {"IBM Plex Sans", 400, false, typeSmall, 0.0f, false, false};
+		s.timeFont = plexTime;
+		s.titleColor = Color::hex("#eeeeec");
+		s.artistColor = Color::hex("#eeeeecc2");
+		s.albumColor = Color::hex("#eeeeec8c");
+		s.progressHeight = 2;
+		break;
+	case Composition::Column:
+		s.cornerRadius = radiusSm;
+		s.surfaceOpacity = 1.0f;
+		s.shadowStrength = 0.45f;
+		s.borderOpacity = 0.0f;
+		s.artworkRadius = 0;
+		s.artworkShadow = 0.3f;
+		s.titleFont = {"Inter Display", 700, false, typeHeadline + 2, -0.016f, false, false};
+		s.artistFont = {"Inter", 600, false, typeBody, 0.0f, false, false};
+		s.albumFont = {"Inter", 400, false, typeSmall, 0.0f, false, false};
+		s.titleColor = Color::hex("#fbfaf8");
+		s.artistColor = Color::hex("#fbfaf8d0");
+		s.albumColor = Color::hex("#fbfaf890");
+		break;
+	case Composition::Cassette:
+		s.cornerRadius = radiusMd;
+		s.surfaceOpacity = 0.97f;
+		s.shadowStrength = 0.5f;
+		s.borderOpacity = 0.12f;
+		s.artworkBackground = false;
+		s.surfaceColor = Color::hex("#24252a");
+		s.artworkRadius = 2;
+		s.artworkShadow = 0.2f;
+		s.titleFont = {"IBM Plex Sans", 600, false, typeTitle - 1, 0.0f, false, false};
+		s.artistFont = {"IBM Plex Sans", 500, false, typeSmall + 1, 0.0f, false, false};
+		s.albumFont = {"IBM Plex Sans", 400, false, typeCaption + 1, 0.0f, false, false};
+		s.timeFont = plexTime;
+		s.titleColor = Color::hex("#1e1c1a");
+		s.artistColor = Color::hex("#1e1c1ac4");
+		s.albumColor = Color::hex("#1e1c1a94");
+		break;
+	case Composition::Jewel:
+		s.cornerRadius = radiusMd;
+		s.surfaceOpacity = 0.96f;
+		s.shadowStrength = 0.45f;
+		s.borderOpacity = 0.10f;
+		s.surfaceColor = Color::hex("#131418");
+		s.artworkRadius = 0;
+		s.artworkShadow = 0;
+		s.titleFont = {"Inter", 600, false, typeTitle + 1, -0.008f, false, false};
+		s.artistFont = {"Inter", 500, false, typeBody - 1, 0.0f, false, false};
+		s.albumFont = {"EB Garamond", 400, true, typeBody, 0.0f, false, false};
+		s.titleColor = Color::hex("#f6f7fa");
+		s.artistColor = Color::hex("#f6f7fac4");
+		s.albumColor = Color::hex("#f6f7fa96");
+		break;
+	case Composition::Radio:
+		s.cornerRadius = radiusSm;
+		s.surfaceOpacity = 1.0f;
+		s.shadowStrength = 0.5f;
+		s.borderOpacity = 0.18f;
+		s.artworkBackground = false;
+		s.surfaceColor = Color::hex("#2a2a2c");
+		s.artworkRadius = 2;
+		s.artworkShadow = 0;
+		s.titleFont = {"IBM Plex Sans", 600, false, typeTitle, 0.0f, false, false};
+		s.artistFont = {"IBM Plex Sans", 500, false, typeBody - 1, 0.0f, false, false};
+		s.albumFont = {"IBM Plex Sans", 400, false, typeSmall, 0.0f, false, false};
+		s.timeFont = plexTime;
+		s.titleColor = Color::hex("#f3ede3");
+		s.artistColor = Color::hex("#f3ede3c2");
+		s.albumColor = Color::hex("#f3ede38c");
+		s.accentMode = AccentMode::Custom; // warm amber dial light
+		s.accentColor = Color::hex("#f0a548");
+		s.progressHeight = 2;
+		break;
+	case Composition::Terminal:
+		s.cornerRadius = radiusXs + 2;
+		s.surfaceOpacity = 0.97f;
+		s.shadowStrength = 0.4f;
+		s.borderOpacity = 0.14f;
+		s.artworkBackground = false;
+		s.surfaceColor = Color::hex("#0c0e0f");
+		s.artworkRadius = 1;
+		s.artworkShadow = 0;
+		s.titleFont = {"IBM Plex Mono", 500, false, typeTitle - 1, 0.0f, false, false};
+		s.artistFont = {"IBM Plex Mono", 500, false, typeSmall + 0.5f, 0.0f, false, false};
+		s.albumFont = {"IBM Plex Mono", 500, false, typeCaption + 1, 0.0f, false, false};
+		s.timeFont = plexTime;
+		s.titleColor = Color::hex("#e9efe9");
+		s.artistColor = Color::hex("#e9efe9b0");
+		s.albumColor = Color::hex("#e9efe980");
+		s.noise = 0;
+		break;
+	case Composition::Broadcast:
+		s.cornerRadius = 2;
+		s.surfaceOpacity = 0.96f;
+		s.shadowStrength = 0.35f;
+		s.borderOpacity = 0.0f;
+		s.artworkBackground = false;
+		s.surfaceColor = Color::hex("#17181b");
+		s.artworkRadius = 2;
+		s.artworkShadow = 0.3f;
+		s.titleFont = {"Inter Display", 700, false, typeHeadline, -0.01f, false, false};
+		s.artistFont = {"Inter", 500, false, typeBody - 1, 0.01f, false, false};
+		s.albumFont = {"Inter", 400, false, typeSmall, 0.0f, false, false};
+		s.titleColor = Color::hex("#ffffff");
+		s.artistColor = Color::hex("#ffffffd0");
+		s.albumColor = Color::hex("#ffffff94");
+		break;
+	case Composition::Metro:
+		s.cornerRadius = radiusMd;
+		s.surfaceOpacity = 0.98f;
+		s.shadowStrength = 0.4f;
+		s.borderOpacity = 0.0f;
+		s.artworkBackground = false;
+		s.surfaceColor = Color::hex("#f3f0e8");
+		s.artworkRadius = radiusXs;
+		s.artworkShadow = 0.25f;
+		s.titleFont = {"Inter", 600, false, typeTitle + 1, -0.008f, false, false};
+		s.artistFont = {"Inter", 500, false, typeBody - 1, 0.0f, false, false};
+		s.albumFont = {"Inter", 400, false, typeSmall, 0.0f, false, false};
+		s.timeFont = {"Inter", 600, false, typeCaption, 0.02f, true, false};
+		s.titleColor = Color::hex("#191a1c");
+		s.artistColor = Color::hex("#191a1cc4");
+		s.albumColor = Color::hex("#191a1c94");
+		s.progressHeight = 5; // route line weight
+		break;
+	case Composition::Paper:
+		s.cornerRadius = 2;
+		s.surfaceOpacity = 1.0f;
+		s.shadowStrength = 0.4f;
+		s.borderOpacity = 0.0f;
+		s.artworkBackground = false;
+		s.surfaceColor = Color::hex("#f1ebdd");
+		s.artworkRadius = 0;
+		s.artworkShadow = 0.3f;
+		s.titleFont = {"EB Garamond", 400, false, typeHeadline + 4, -0.005f, false, false};
+		s.artistFont = {"IBM Plex Sans", 500, false, typeSmall + 0.5f, 0.03f, false, false};
+		s.albumFont = {"EB Garamond", 400, true, typeBody, 0.0f, false, false};
+		s.timeFont = {"IBM Plex Sans", 500, false, typeCaption, 0.04f, true, false};
+		s.titleColor = Color::hex("#1f1b17");
+		s.artistColor = Color::hex("#1f1b17c8");
+		s.albumColor = Color::hex("#1f1b17a0");
+		s.noise = 0.014f;
+		s.progressHeight = 1.5f;
+		break;
+	case Composition::Kinetic:
+		s.cornerRadius = radiusSm;
+		s.surfaceOpacity = 0.98f;
+		s.shadowStrength = 0.45f;
+		s.borderOpacity = 0.0f;
+		s.artworkBackground = false;
+		s.surfaceColor = Color::hex("#111112");
+		s.artworkRadius = 2;
+		s.artworkShadow = 0;
+		s.titleFont = {"Inter Display", 700, false, typeDisplay + 2, -0.028f, false, false};
+		s.artistFont = {"Inter", 500, false, typeBody, 0.0f, false, false};
+		s.albumFont = {"Inter", 400, false, typeSmall, 0.0f, false, false};
+		s.titleColor = Color::hex("#fafaf7");
+		s.artistColor = Color::hex("#fafaf7c0");
+		s.albumColor = Color::hex("#fafaf788");
+		break;
+	case Composition::Oscillo:
+		s.cornerRadius = radiusMd;
+		s.surfaceOpacity = 0.97f;
+		s.shadowStrength = 0.45f;
+		s.borderOpacity = 0.10f;
+		s.artworkBackground = false;
+		s.surfaceColor = Color::hex("#121315");
+		s.artworkRadius = radiusSm - 2;
+		s.artworkShadow = 0.3f;
+		s.titleFont = {"Inter", 600, false, typeTitle + 1, -0.008f, false, false};
+		s.artistFont = {"Inter", 500, false, typeBody - 1, 0.0f, false, false};
+		s.albumFont = {"Inter", 400, false, typeSmall, 0.0f, false, false};
+		s.timeFont = plexTime;
+		s.titleColor = Color::hex("#f2f4f3");
+		s.artistColor = Color::hex("#f2f4f3c0");
+		s.albumColor = Color::hex("#f2f4f388");
+		s.progressHeight = 2;
+		s.meterSensitivity = 1.0f;
+		break;
+	case Composition::Duotone:
+		s.cornerRadius = radiusSm - 2;
+		s.surfaceOpacity = 1.0f;
+		s.shadowStrength = 0.4f;
+		s.borderOpacity = 0.0f;
+		s.artworkRadius = 0;
+		s.artworkShadow = 0;
+		s.titleFont = {"Inter Display", 700, false, typeHeadline + 4, -0.02f, false, false};
+		s.artistFont = {"Inter", 600, false, typeBody, 0.0f, false, false};
+		s.albumFont = {"Inter", 500, false, typeSmall, 0.0f, false, false};
+		s.progressHeight = 4;
+		s.noise = 0;
+		break;
+	case Composition::Parallax:
+		s.cornerRadius = radiusLg;
+		s.surfaceOpacity = 0.97f;
+		s.shadowStrength = 0.45f;
+		s.borderOpacity = 0.08f;
+		s.artworkRadius = radiusSm;
+		s.artworkShadow = 0.7f;
+		s.titleFont = {"Inter", 600, false, typeTitle + 2, -0.01f, false, false};
+		s.artistFont = {"Inter", 400, false, typeBody, 0.0f, false, false};
+		s.albumFont = {"Inter", 400, false, typeSmall, 0.0f, false, false};
+		s.titleColor = Color::hex("#fbfaf9");
+		s.artistColor = Color::hex("#fbfaf9c4");
+		s.albumColor = Color::hex("#fbfaf98a");
+		break;
+	case Composition::Cutout:
+		// No card: the cover, type and rail float over the scene.
+		s.showSurface = false;
+		s.cornerRadius = radiusSm;
+		s.surfaceOpacity = 1.0f;
+		s.shadowStrength = 0.0f;
+		s.borderOpacity = 0.0f;
+		s.artworkBackground = false;
+		s.artworkRadius = radiusSm - 2;
+		s.artworkShadow = 0.85f;
+		s.titleFont = {"Inter Display", 700, false, typeHeadline + 1, -0.014f, false, false};
+		s.artistFont = {"Inter", 600, false, typeBody, 0.0f, false, false};
+		s.albumFont = {"Inter", 500, false, typeSmall, 0.0f, false, false};
+		s.timeFont = {"Inter", 600, false, typeCaption, 0.02f, true, false};
+		s.titleColor = Color::hex("#ffffff");
+		s.artistColor = Color::hex("#ffffffe0");
+		s.albumColor = Color::hex("#ffffffb8");
+		s.autoTextColor = false; // the scene behind is unknown; a local halo carries contrast
+		s.noise = 0;
+		break;
+	case Composition::Cinema:
+		s.cornerRadius = radiusXs;
+		s.surfaceOpacity = 0.98f;
+		s.shadowStrength = 0.5f;
+		s.borderOpacity = 0.06f;
+		s.artworkBackground = false;
+		s.surfaceColor = Color::hex("#0c0c0d");
+		s.artworkRadius = 0;
+		s.artworkShadow = 0.6f;
+		s.titleFont = {"Inter Display", 300, false, typeHeadline + 4, 0.0f, false, false};
+		s.artistFont = {"Inter", 500, false, typeCaption + 1, 0.2f, false, true};
+		s.albumFont = {"Inter", 400, false, typeSmall, 0.02f, false, false};
+		s.timeFont = {"Inter", 500, false, typeCaption, 0.08f, true, false};
+		s.titleColor = Color::hex("#f4f1ec");
+		s.artistColor = Color::hex("#f4f1ecb0");
+		s.albumColor = Color::hex("#f4f1ec80");
+		s.progressHeight = 1.5f;
+		break;
+	case Composition::Ticket:
+		s.cornerRadius = radiusMd;
+		s.surfaceOpacity = 1.0f;
+		s.shadowStrength = 0.45f;
+		s.borderOpacity = 0.0f;
+		s.artworkBackground = false;
+		s.surfaceColor = Color::hex("#18171a");
+		s.artworkRadius = radiusXs;
+		s.artworkShadow = 0.2f;
+		s.titleFont = {"IBM Plex Sans", 600, false, typeTitle + 1, 0.0f, false, false};
+		s.artistFont = {"IBM Plex Sans", 500, false, typeBody - 1, 0.0f, false, false};
+		s.albumFont = {"IBM Plex Sans", 400, false, typeSmall, 0.0f, false, false};
+		s.timeFont = {"IBM Plex Mono", 500, false, typeCaption + 1, 0.0f, true, false};
+		s.titleColor = Color::hex("#f4f1ea");
+		s.artistColor = Color::hex("#f4f1eac4");
+		s.albumColor = Color::hex("#f4f1ea8c");
+		break;
+	default:
+		break;
+	}
+	return s;
+}
+
 Style makePreset(const std::string &id, LayoutMode layout)
 {
 	Style s;
-	if (id == "arcade")
+	if (isStudio(compositionFromId(id)))
+		s = studioPreset(compositionFromId(id));
+	else if (id == "arcade")
 		s = arcade();
 	else if (id == "apex")
 		s = apex();

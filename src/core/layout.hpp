@@ -96,6 +96,34 @@ struct Layout {
 	int pixelCells = 0;
 	float pixelUnit = 0;
 
+	// The studio collection (layout_studio.cpp). Panels are painted into the surface;
+	// with `panelSilhouette` the surface is only their union (transparent in between).
+	struct Panel {
+		Rect rect;
+		float radius = 0;
+		int role = 0; // per preset: 1 primary tile/plate, 2 secondary, 3 tertiary, 9 hairline rule
+	};
+	std::vector<Panel> panels;
+	bool panelSilhouette = false;
+	std::vector<Vec2> notches;      // Ticket: round cutouts through the surface (centers)
+	float notchRadius = 0;
+	Rect feature;                   // the design's signature element (scope, dial, tape window, disc, frame, stripe...)
+	Rect feature2;                  // a second one (cassette label, jewel case, gallery mat, text plane...)
+	Vec2 hubs[2];                   // Cassette: reel hub centers
+	float hubRadius = 0, packMin = 0, packMax = 0; // hub radius; tape pack radius empty and full
+	std::vector<Vec2> route;        // Metro: axis-aligned route polyline, start to end (canvas px)
+	float routeCorner = 0;          // rounded junction radius
+	bool progressVertical = false;  // the fill grows upward from the bottom of `progress`
+	float split = 0;                // Column, Duotone, Ticket: the boundary between two fields
+	bool splitVertical = true;      // true: a vertical boundary at x = split; false: horizontal at y = split
+	// Capsule: the resting pill. The open island is `card` with its art and text.
+	Rect pill;
+	float pillRadius = 0;
+	Rect pillArt;
+	TextBox pillTitle, pillArtist;
+	Vec2 pillBead;
+	float pillBeadRadius = 0;
+
 	// Overlay layouts draw a scrim from the artwork's deep color behind the text.
 	Rect scrim;
 	bool scrimVisible = false;
@@ -110,6 +138,11 @@ Layout computeLayout(const Style &style, const LayoutContent &content);
 // True when two layouts draw their card in exactly the same place and shape, so one
 // surface can sit opaque under the other during a crossfade without showing an edge.
 bool sameSurfaceGeometry(const Layout &a, const Layout &b);
+
+// Metro: total length of the route and the point at fraction `f` (0..1) along it,
+// following rounded corners of radius `routeCorner`.
+float routeLength(const Layout &L);
+Vec2 routePoint(const Layout &L, float f);
 
 // Frequency: the rect of meter band `i` (0 = lowest frequency) in canvas coordinates.
 inline Rect meterBandRect(const Layout &L, int i)

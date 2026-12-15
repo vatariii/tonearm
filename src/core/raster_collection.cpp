@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "raster_collection.hpp"
 
+#include "raster_studio.hpp"
+
 #include "pixel_art.hpp"
 #include "shapes.hpp"
 
@@ -470,11 +472,15 @@ void arcadeFrame(Image &card, const Style &s, const LayerSet &set)
 bool isCollection(Composition c)
 {
 	return c == Composition::Apex || c == Composition::Halo || c == Composition::Frequency || c == Composition::Chromatic ||
-	       c == Composition::Arcade;
+	       c == Composition::Arcade || isStudio(c);
 }
 
 void tuneCollectionAccent(const Style &s, LayerSet &set)
 {
+	if (isStudio(s.composition)) {
+		tuneStudioAccent(s, set);
+		return;
+	}
 	if (s.accentMode != AccentMode::FromArtwork)
 		return;
 	Oklch a = lchOf(set.accent);
@@ -528,6 +534,10 @@ void tuneCollectionAccent(const Style &s, LayerSet &set)
 
 void paintCollectionBackdrop(Image &surface, const Style &s, const LayerSet &set, float u)
 {
+	if (isStudio(s.composition)) {
+		paintStudioBackdrop(surface, s, set, u);
+		return;
+	}
 	const Layout &L = set.layout;
 	const float k = s.shadowStrength;
 	if (!L.cardShape.empty() && k > 0) {
@@ -575,13 +585,17 @@ void paintCollectionCard(Image &card, const Style &s, const DisplayContent &c, c
 		arcadeCard(card, s, set, u);
 		break;
 	default:
+		paintStudioCard(card, s, c, set, u);
 		break;
 	}
-	(void)c;
 }
 
 void maskCollectionCard(Image &card, const Layout &L)
 {
+	if (L.panelSilhouette || !L.notches.empty()) {
+		maskStudioCard(card, L);
+		return;
+	}
 	if (L.pixelUnit > 0) {
 		arcadeMask(card, L);
 		return;
@@ -602,6 +616,10 @@ void strokeCollectionCard(Image &card, const Style &s, const LayerSet &set, floa
 	const Layout &L = set.layout;
 	if (s.composition == Composition::Arcade) {
 		arcadeFrame(card, s, set);
+		return;
+	}
+	if (isStudio(s.composition)) {
+		strokeStudioCard(card, s, set, u);
 		return;
 	}
 	if (s.borderOpacity <= 0 || (s.composition == Composition::Halo && s.variant == 1))
@@ -635,12 +653,18 @@ void finishCollectionArt(Image &art, const Style &s, const LayerSet &set, float 
 		strokeRoundRect(art, {0, 0, w, h}, r, std::max(1.0f, 0.75f * u), Paint::solid(Color{1, 1, 1, 0.10f}));
 		break;
 	default:
+		if (isStudio(s.composition))
+			finishStudioArt(art, s, set, u);
 		break;
 	}
 }
 
 void collectionLayers(const Style &s, const DisplayContent &c, LayerSet &set, float u)
 {
+	if (isStudio(s.composition)) {
+		studioLayers(s, c, set, u);
+		return;
+	}
 	const Layout &L = set.layout;
 	if (s.composition == Composition::Apex && L.artVisible && !set.placeholder) {
 		// The seam: a crisp, narrow line of light along the cover's edge, a tight inner
