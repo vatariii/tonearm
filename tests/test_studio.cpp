@@ -299,3 +299,14 @@ TEST("cassette and jewel: reels and disc turn while playing and stop when paused
 		CHECK_MSG(c == d, id);
 	}
 }
+
+TEST("every preset's surface flag matches what the OBS settings derive from its opacity")
+{
+	// styleFromSettings() sets showSurface = surfaceOpacity > 0.001, so a preset that hides its
+	// card must also default its opacity to zero, or OBS draws the card the CPU path omits.
+	for (const PresetInfo &p : presetList())
+		for (LayoutMode m : kModes) {
+			const Style s = makePreset(p.id, m);
+			CHECK_MSG(s.showSurface == (s.surfaceOpacity > 0.001f), std::string(p.id));
+		}
+}

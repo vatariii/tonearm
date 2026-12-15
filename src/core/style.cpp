@@ -955,9 +955,11 @@ static Style studioPreset(Composition c)
 		break;
 	case Composition::Cutout:
 		// No card: the cover, type and rail float over the scene.
+		// The OBS settings derive showSurface from the surface opacity slider, so it must be 0
+		// here too or a native source paints a full-canvas card.
 		s.showSurface = false;
 		s.cornerRadius = radiusSm;
-		s.surfaceOpacity = 1.0f;
+		s.surfaceOpacity = 0.0f;
 		s.shadowStrength = 0.0f;
 		s.borderOpacity = 0.0f;
 		s.artworkBackground = false;
