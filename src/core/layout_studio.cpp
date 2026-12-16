@@ -1028,7 +1028,7 @@ void layoutTerminal(Layout &L, const Style &s, LayoutContent &c)
 		const float gap = R((compact ? 4 : 7) * u);
 		const float ph = rowH(st, c, u, true);
 		auto need = [&]() {
-			float h = lineHeightFor(tf);
+			float h = titleBlockHeight(tf, c.titleLines);
 			if (c.hasArtist)
 				h += gap + lineHeightFor(af);
 			if (s.showAlbum && c.hasAlbum)
@@ -1047,7 +1047,9 @@ void layoutTerminal(Layout &L, const Style &s, LayoutContent &c)
 		float y = a.y + (total >= a.h ? 0.0f : R((a.h - total) * v));
 		const float top = y;
 		L.title = box(a.x + prompt, y, a.w - prompt, tf);
-		y += lineHeightFor(tf);
+		L.title.lines = c.titleLines;
+		L.title.rect.h = titleBlockHeight(tf, c.titleLines);
+		y += L.title.rect.h;
 		const float vx = keys ? a.x + prompt + keyW : a.x + prompt;
 		auto row = [&](TextBox &value, Layout::Field f, const FontSpec &font) {
 			y += gap;
@@ -1068,7 +1070,7 @@ void layoutTerminal(Layout &L, const Style &s, LayoutContent &c)
 		}
 		// The status glyph sits in the title row's first cell.
 		const float gh = R(lineHeightFor(tf) * 0.56f);
-		L.feature = {a.x, R(L.title.rect.cy() - gh * 0.5f), R(tf.sizePx * 0.5f), gh};
+		L.feature = {a.x, R(L.title.rect.y + (lineHeightFor(tf) - gh) * 0.5f), R(tf.sizePx * 0.5f), gh};
 		L.textColumn = {a.x, top, a.w, y - top};
 	};
 
@@ -1083,6 +1085,7 @@ void layoutTerminal(Layout &L, const Style &s, LayoutContent &c)
 		return;
 	}
 	const bool vertical = s.layout == LayoutMode::Vertical;
+	L.titleWrap = true;  // Square/Vertical: the prompt line may take two lines
 	const float p = R(18 * u);
 	const Rect in = C.inset(p);
 	if (!vertical && art) {
@@ -1092,30 +1095,42 @@ void layoutTerminal(Layout &L, const Style &s, LayoutContent &c)
 		Style bare = cell;
 		bare.times = TimeDisplay::Hidden;
 		const float ph = rowH(bare, c, u, true);
-		const float below = lineHeightFor(tf) + (ph > 0 ? R(10 * u) + ph : 0.0f);
-		const float side = std::max(8.0f, std::min(R(in.w * 0.55f), in.h - below - R(16 * u)));
+		const float below = titleBlockHeight(tf, c.titleLines) + (ph > 0 ? R(10 * u) + ph : 0.0f);
+		const float side = std::max(8.0f, std::min(R(in.w * 0.52f), in.h - below - R(16 * u)));
 		viewport(in.x, R(in.y + std::max(0.0f, in.h - side - R(16 * u) - below) * 0.5f), side);
 		const float cx = L.feature2.right() + R(16 * u), cw = in.right() - cx;
 		float y = L.feature2.y + R(2 * u);
+		// The key column is narrow: the artist keeps its weight but takes the album's size,
+		// so typical names fit the monospace cells.
+		FontSpec keyArtist = af;
+		keyArtist.sizePx = std::min(af.sizePx, bf.sizePx);
+		// The gaps between the column's entries shrink (to 3u) when the viewport is short, so
+		// the credits never touch the times hung from its foot.
+		const FontSpec tmk = scaled(s.timeFont, u);
+		const int nTimes = showTimes(s, c) ? (s.times == TimeDisplay::Both ? 2 : 1) : 0;
+		const float stackH = (c.hasArtist ? lineHeightFor(kf) + lineHeightFor(keyArtist) : 0.0f) +
+				     (s.showAlbum && c.hasAlbum ? lineHeightFor(kf) + lineHeightFor(bf) : 0.0f) +
+				     nTimes * (lineHeightFor(kf) + lineHeightFor(tmk));
+		const float kgap = std::clamp((L.feature2.h - R(4 * u) - stackH) / 3.0f, R(3 * u), R(10 * u));
 		auto stacked = [&](TextBox &value, Layout::Field f, const FontSpec &font) {
 			label(L, f, cx, y, cw, kf);
 			y += lineHeightFor(kf);
 			value = box(cx, y, cw, font);
-			y += lineHeightFor(font) + R(10 * u);
+			y += lineHeightFor(font) + kgap;
 		};
 		if (c.hasArtist)
-			stacked(L.artist, Layout::Field::Artist, af);
+			stacked(L.artist, Layout::Field::Artist, keyArtist);
 		if (s.showAlbum && c.hasAlbum)
 			stacked(L.album, Layout::Field::Album, bf);
 		if (showTimes(s, c)) {
 			const FontSpec tm = scaled(s.timeFont, u);
 			const bool el = s.times != TimeDisplay::Remaining, re = s.times != TimeDisplay::Elapsed;
 			float ty = L.feature2.bottom() - R(2 * u) - (lineHeightFor(kf) + lineHeightFor(tm)) * ((el ? 1 : 0) + (re ? 1 : 0)) -
-				   (el && re ? R(8 * u) : 0.0f);
+				   (el && re ? std::min(R(8 * u), kgap) : 0.0f);
 			if (el) {
 				label(L, Layout::Field::Elapsed, cx, ty, cw, kf);
 				timeAt(L, true, cx, ty + lineHeightFor(kf), cw, tm, TextAlign::Left);
-				ty += lineHeightFor(kf) + lineHeightFor(tm) + R(8 * u);
+				ty += lineHeightFor(kf) + lineHeightFor(tm) + std::min(R(8 * u), kgap);
 			}
 			if (re) {
 				label(L, Layout::Field::Remaining, cx, ty, cw, kf);
@@ -1139,7 +1154,7 @@ void layoutTerminal(Layout &L, const Style &s, LayoutContent &c)
 	float y = in.y;
 	if (art) {
 		const float ph = rowH(cell, c, u, true);
-		const float need = lineHeightFor(tf) + R(7 * u) * 2 + lineHeightFor(af) + lineHeightFor(bf) + (ph > 0 ? R(12 * u) + ph : 0.0f);
+		const float need = titleBlockHeight(tf, c.titleLines) + R(7 * u) * 2 + lineHeightFor(af) + lineHeightFor(bf) + (ph > 0 ? R(12 * u) + ph : 0.0f);
 		const float side = std::max(8.0f, std::min(in.w, in.h - need - R(18 * u)));
 		viewport(in.x, in.y, side);
 		y = L.feature2.bottom() + R(18 * u);
