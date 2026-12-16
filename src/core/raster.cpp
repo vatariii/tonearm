@@ -385,12 +385,16 @@ static LayerImage titleLayer2(TextEngine &te, const std::string &a, const std::s
 		return 0.0f;
 	};
 	const float y1 = std::round((lh - r1.metrics.lineHeight) * 0.5f);
+	// The baselines sit one pitch apart. Lines in one font have equal ascents (so this is y1 + pitch);
+	// a line that falls back to a CJK font has a taller ascent and must not push its baseline onto
+	// the other line.
+	const float y2 = r2.image.empty() ? y1 + pitch : std::round(y1 + r1.metrics.ascent + pitch - r2.metrics.ascent);
 	const int W = static_cast<int>(std::ceil(box.rect.w)) + pad * 2 + static_cast<int>(overhang);
-	const int H = static_cast<int>(std::ceil(y1 + pitch)) + std::max(r1.image.height(), r2.image.empty() ? 0 : r2.image.height()) + 1;
+	const int H = static_cast<int>(std::ceil(std::max(y1 + pitch, y2))) + std::max(r1.image.height(), r2.image.empty() ? 0 : r2.image.height()) + 1;
 	Image img(W, std::max(H, static_cast<int>(std::ceil(y1)) + r1.image.height()));
 	composite(img, r1.image, static_cast<int>(xFor(r1)), static_cast<int>(y1));
 	if (!r2.image.empty())
-		composite(img, r2.image, static_cast<int>(xFor(r2)), static_cast<int>(y1 + pitch));
+		composite(img, r2.image, static_cast<int>(xFor(r2)), static_cast<int>(y2));
 	L.naturalWidth = std::max(r1.metrics.width, r2.metrics.width);
 	L.emPx = box.font.sizePx;
 	L.overhang = overhang;
