@@ -229,6 +229,7 @@ private:
 
 	// Studio presets. Every one of these only drives GPU parameters.
 	float capsuleM_ = 0;          // Capsule: 0 resting pill .. 1 open island
+	float capsuleV_ = 0;          // Capsule: the morph's velocity (critically damped spring)
 	double capsuleOpenUntil_ = -1; // Capsule: stay open until (seconds)
 	PlaybackStatus studioLastStatus_ = PlaybackStatus::Unknown;
 	float reelAngle_[2] = {0, 0}; // Cassette hubs

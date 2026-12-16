@@ -41,7 +41,9 @@ TEST("raster: text stays readable on artwork-derived surfaces")
 		for (int i = 0; i < demoTrackCount(); ++i) {
 			const Style s = makePreset(p.id, LayoutMode::ExpandedHorizontal);
 			auto set = rasterizeLayers(s, content(i), testsupport::text());
-			const float ratio = contrastRatio(over(set->timeColor, set->surfaceTone), set->surfaceTone);
+			// Broadcast prints its times on the light band (tones[0]), not on the dark plate.
+			const Color under = std::string(p.id) == "broadcast" ? set->tones[0] : set->surfaceTone;
+			const float ratio = contrastRatio(over(set->timeColor, under), under);
 			CHECK_MSG(ratio >= 4.4f, std::string(p.id) + " track " + std::to_string(i) + ": time contrast " + std::to_string(ratio));
 			CHECK_MSG(contrastRatio(set->accent, set->surfaceTone) >= 2.9f || s.accentMode == AccentMode::Custom,
 				  std::string(p.id) + " track " + std::to_string(i) + ": accent contrast");

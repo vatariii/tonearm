@@ -15,6 +15,8 @@ FontSpec sourceFont(const Style &s, float u);
 // Stacks the eyebrow (player name), title, artist and album from y; returns the bottom.
 float stackText(Layout &L, const Style &s, const LayoutContent &c, float x, float y, float w, TextAlign align, bool artistFirst);
 float textBlockHeight(const Style &s, const LayoutContent &c, float u);
+// Height of the title box for `lines` lines (the second line sits at a tighter pitch).
+float titleBlockHeight(const FontSpec &f, int lines);
 float placeProgress(Layout &L, const Style &s, const LayoutContent &c, float x, float bottom, float w, bool timesBeside);
 float progressRowHeight(const Style &s, const LayoutContent &c, float u);
 void baseUnit(const Style &s, float &u);

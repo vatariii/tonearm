@@ -290,12 +290,12 @@ void defaultSize(Composition c, LayoutMode layout, int &w, int &h)
 	static const Sizes chroma{520, 116, 640, 200, 380, 320, 500};
 	static const Sizes arc{500, 112, 640, 196, 380, 320, 500};
 	static const Sizes stCapsule{520,120,640,212,380,320,440};
-	static const Sizes stMosaic{520,120,660,196,380,320,520};
+	static const Sizes stMosaic{520,120,660,196,380,320,468};
 	static const Sizes stAura{520,124,660,204,380,320,470};
-	static const Sizes stGallery{520,124,660,212,380,320,450};
+	static const Sizes stGallery{520,124,660,228,380,320,450};
 	static const Sizes stIndex{520,112,640,188,380,320,450};
-	static const Sizes stColumn{520,116,660,200,400,320,460};
-	static const Sizes stCassette{520,128,640,232,380,320,520};
+	static const Sizes stColumn{520,116,660,200,400,320,484};
+	static const Sizes stCassette{520,128,640,256,380,320,520};
 	static const Sizes stJewel{520,124,660,212,380,320,420};
 	static const Sizes stRadio{540,124,680,212,380,320,520};
 	static const Sizes stTerminal{520,112,660,196,380,320,450};
@@ -304,10 +304,10 @@ void defaultSize(Composition c, LayoutMode layout, int &w, int &h)
 	static const Sizes stPaper{520,124,660,212,380,320,460};
 	static const Sizes stKinetic{540,120,680,204,380,320,520};
 	static const Sizes stOscillo{540,112,700,196,380,320,520};
-	static const Sizes stDuotone{520,120,660,200,380,320,520};
+	static const Sizes stDuotone{520,120,660,200,380,320,450};
 	static const Sizes stParallax{520,128,660,212,380,320,480};
 	static const Sizes stCutout{520,120,660,200,380,320,500};
-	static const Sizes stCinema{540,124,700,212,380,320,490};
+	static const Sizes stCinema{540,124,700,212,380,320,548};
 	static const Sizes stTicket{540,124,680,212,380,320,480};
 	switch (c) {
 	case Composition::Apex: sz = &apex; break;
@@ -717,23 +717,23 @@ static Style studioPreset(Composition c)
 		s.albumColor = Color::hex("#fffcf88f");
 		break;
 	case Composition::Gallery:
-		// Warm paper and a matted frame; type set like a wall caption.
+		// A cool plaster wall, a charcoal frame and an off-white mat; a museum label.
 		s.cornerRadius = radiusXs;
 		s.surfaceOpacity = 1.0f;
 		s.shadowStrength = 0.4f;
 		s.borderOpacity = 0.0f;
 		s.artworkBackground = false;
-		s.surfaceColor = Color::hex("#efe9df");
+		s.surfaceColor = Color::hex("#e2e4e3");
 		s.artworkRadius = 0;
-		s.artworkShadow = 0.5f;
+		s.artworkShadow = 0;
 		s.titleFont = {"EB Garamond", 400, false, typeHeadline + 3, 0.0f, false, false};
-		s.artistFont = {"Inter", 500, false, typeSmall + 0.5f, 0.06f, false, false};
-		s.albumFont = {"Inter", 400, false, typeCaption + 1, 0.04f, false, false};
+		s.artistFont = {"Inter", 500, false, typeCaption + 0.5f, 0.14f, false, true};
+		s.albumFont = {"EB Garamond", 400, true, typeBody, 0.0f, false, false};
 		s.timeFont = {"Inter", 500, false, typeCaption, 0.06f, true, false};
-		s.titleColor = Color::hex("#1d1a17");
-		s.artistColor = Color::hex("#1d1a17c4");
-		s.albumColor = Color::hex("#1d1a1794");
-		s.noise = 0.006f;
+		s.titleColor = Color::hex("#16181a");
+		s.artistColor = Color::hex("#16181ad0");
+		s.albumColor = Color::hex("#16181aa6");
+		s.noise = 0.005f;
 		s.progressHeight = 1.5f;
 		break;
 	case Composition::Index:
@@ -804,9 +804,9 @@ static Style studioPreset(Composition c)
 		s.cornerRadius = radiusSm;
 		s.surfaceOpacity = 1.0f;
 		s.shadowStrength = 0.5f;
-		s.borderOpacity = 0.18f;
+		s.borderOpacity = 0.3f;
 		s.artworkBackground = false;
-		s.surfaceColor = Color::hex("#2a2a2c");
+		s.surfaceColor = Color::hex("#c4c6c8"); // brushed aluminium
 		s.artworkRadius = 2;
 		s.artworkShadow = 0;
 		s.titleFont = {"IBM Plex Sans", 600, false, typeTitle, 0.0f, false, false};
@@ -873,23 +873,24 @@ static Style studioPreset(Composition c)
 		s.progressHeight = 5; // route line weight
 		break;
 	case Composition::Paper:
+		// Warm newsprint, ink rules, an unframed printed photograph and headline type.
 		s.cornerRadius = 2;
 		s.surfaceOpacity = 1.0f;
 		s.shadowStrength = 0.4f;
 		s.borderOpacity = 0.0f;
 		s.artworkBackground = false;
-		s.surfaceColor = Color::hex("#f1ebdd");
+		s.surfaceColor = Color::hex("#f2ead9");
 		s.artworkRadius = 0;
-		s.artworkShadow = 0.3f;
-		s.titleFont = {"EB Garamond", 400, false, typeHeadline + 4, -0.005f, false, false};
-		s.artistFont = {"IBM Plex Sans", 500, false, typeSmall + 0.5f, 0.03f, false, false};
-		s.albumFont = {"EB Garamond", 400, true, typeBody, 0.0f, false, false};
+		s.artworkShadow = 0;
+		s.titleFont = {"EB Garamond", 500, false, typeHeadline + 5, -0.01f, false, false};
+		s.artistFont = {"IBM Plex Sans", 600, false, typeSmall, 0.01f, false, false};
+		s.albumFont = {"EB Garamond", 400, true, typeBody + 0.5f, 0.0f, false, false};
 		s.timeFont = {"IBM Plex Sans", 500, false, typeCaption, 0.04f, true, false};
-		s.titleColor = Color::hex("#1f1b17");
-		s.artistColor = Color::hex("#1f1b17c8");
-		s.albumColor = Color::hex("#1f1b17a0");
-		s.noise = 0.014f;
-		s.progressHeight = 1.5f;
+		s.titleColor = Color::hex("#1c1813");
+		s.artistColor = Color::hex("#1c1813d8");
+		s.albumColor = Color::hex("#1c1813b0");
+		s.noise = 0.012f;
+		s.progressHeight = 2.0f;
 		break;
 	case Composition::Kinetic:
 		s.cornerRadius = radiusSm;
@@ -925,6 +926,7 @@ static Style studioPreset(Composition c)
 		s.albumColor = Color::hex("#f2f4f388");
 		s.progressHeight = 2;
 		s.meterSensitivity = 1.0f;
+		s.glowStrength = 0.7f; // the trace's phosphor halo
 		break;
 	case Composition::Duotone:
 		s.cornerRadius = radiusSm - 2;
@@ -945,7 +947,7 @@ static Style studioPreset(Composition c)
 		s.shadowStrength = 0.45f;
 		s.borderOpacity = 0.08f;
 		s.artworkRadius = radiusSm;
-		s.artworkShadow = 0.7f;
+		s.artworkShadow = 0.25f;
 		s.titleFont = {"Inter", 600, false, typeTitle + 2, -0.01f, false, false};
 		s.artistFont = {"Inter", 400, false, typeBody, 0.0f, false, false};
 		s.albumFont = {"Inter", 400, false, typeSmall, 0.0f, false, false};
@@ -994,21 +996,24 @@ static Style studioPreset(Composition c)
 		s.progressHeight = 1.5f;
 		break;
 	case Composition::Ticket:
-		s.cornerRadius = radiusMd;
+		// Printed card stock: warm paper, ink type, a coloured printed border.
+		s.cornerRadius = radiusSm + 2;
 		s.surfaceOpacity = 1.0f;
-		s.shadowStrength = 0.45f;
+		s.shadowStrength = 0.4f;
 		s.borderOpacity = 0.0f;
 		s.artworkBackground = false;
-		s.surfaceColor = Color::hex("#18171a");
-		s.artworkRadius = radiusXs;
-		s.artworkShadow = 0.2f;
-		s.titleFont = {"IBM Plex Sans", 600, false, typeTitle + 1, 0.0f, false, false};
+		s.surfaceColor = Color::hex("#efe8da");
+		s.artworkRadius = radiusXs - 1;
+		s.artworkShadow = 0.0f;
+		s.noise = 0.01f;
+		s.progressHeight = 3;
+		s.titleFont = {"IBM Plex Sans", 600, false, typeTitle + 2, -0.005f, false, false};
 		s.artistFont = {"IBM Plex Sans", 500, false, typeBody - 1, 0.0f, false, false};
 		s.albumFont = {"IBM Plex Sans", 400, false, typeSmall, 0.0f, false, false};
 		s.timeFont = {"IBM Plex Mono", 500, false, typeCaption + 1, 0.0f, true, false};
-		s.titleColor = Color::hex("#f4f1ea");
-		s.artistColor = Color::hex("#f4f1eac4");
-		s.albumColor = Color::hex("#f4f1ea8c");
+		s.titleColor = Color::hex("#1d1b18");
+		s.artistColor = Color::hex("#1d1b18c8");
+		s.albumColor = Color::hex("#1d1b1894");
 		break;
 	default:
 		break;

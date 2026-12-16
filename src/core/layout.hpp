@@ -17,6 +17,7 @@ struct TextBox {
 	FontSpec font;          // size already scaled to source pixels
 	TextAlign align = TextAlign::Left;
 	bool visible = false;
+	int lines = 1;          // studio titles may take two lines (rect.h then holds both)
 };
 
 enum class ArtPlacement { Inset, FullBleedLeft, FullBleedTop, Fill };
@@ -27,6 +28,7 @@ struct LayoutContent {
 	bool hasTimeline = true;
 	bool hasArtist = true;
 	bool hasSource = true;      // cleared by the layout when the player name does not fit
+	int titleLines = 1;         // 2: the layout sets the title on two lines (studio layouts with titleWrap)
 };
 
 struct Layout {
@@ -123,6 +125,17 @@ struct Layout {
 	TextBox pillTitle, pillArtist;
 	Vec2 pillBead;
 	float pillBeadRadius = 0;
+
+	// Studio layouts that can set a long title on two lines (the rasterizer measures the
+	// title and lays out again with LayoutContent::titleLines = 2 when it is too wide).
+	bool titleWrap = false;
+	// Real field labels printed beside the metadata (Index, Terminal): which field each names.
+	enum class Field { Artist, Album, Elapsed, Remaining, Title };
+	struct Label {
+		TextBox box;
+		Field field = Field::Artist;
+	};
+	std::vector<Label> labels;
 
 	// Overlay layouts draw a scrim from the artwork's deep color behind the text.
 	Rect scrim;

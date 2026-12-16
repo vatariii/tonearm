@@ -175,9 +175,12 @@ void duotoneFields(const Palette &p, Color &A, Color &B)
 		B = lch(0.92f, 0.012f, 1.4f);
 		return;
 	}
+	// A curated pair, not a tint ramp: a deep, held-back ink field and a pale field whose
+	// hue is turned a little warmer or cooler so the two read as chosen, not computed.
 	const float C = std::clamp(std::max(a.C, d.C), 0.06f, 0.15f);
-	A = lch(0.27f, C * 0.85f, h);
-	B = lch(0.9f, std::min(0.05f, C * 0.35f), h);
+	A = lch(0.26f, std::min(0.1f, C * 0.62f), h);
+	const float turn = std::sin(h) > 0 ? 0.42f : -0.42f;
+	B = lch(0.91f, std::min(0.034f, C * 0.26f), h + turn);
 }
 
 // --- Per preset cards (card-local coordinates) ---------------------------------
@@ -186,15 +189,24 @@ void mosaicCard(Image &card, const Style &s, const LayerSet &set, float u)
 {
 	const Layout &L = set.layout;
 	const Color base = s.artworkBackground ? s.surfaceColor.mix(set.palette.deep, 0.45f) : s.surfaceColor;
+	// The meta tile: a tonal gradient drawn from the cover (its dominant into its deep).
+	const Oklch dom = lchOf(set.palette.dominant), dp = lchOf(set.palette.deep);
+	const Color metaA = lch(std::clamp(dom.L * 0.45f, 0.2f, 0.27f), std::min(dom.C * 0.7f, 0.07f), dom.h);
+	const Color metaB = lch(std::clamp(dp.L, 0.13f, 0.18f), std::min(dp.C, 0.04f), dp.h);
 	for (const auto &p : L.panels) {
 		const Rect r = localRect(p.rect, L.card);
-		Color c = base;
-		if (p.role == 2)
-			c = shade(base.mix(set.accent, 0.06f), 0.035f);
-		vertical(card, r, p.radius, shade(c, 0.025f), shade(c, -0.012f));
-		// A faint light on the upper edge of every tile.
+		if (p.role == 2) {
+			// The rail: an inset instrument, darker than its neighbours, shaded from above.
+			const Color rc = shade(base, -0.035f);
+			vertical(card, r, p.radius, shade(rc, -0.02f), shade(rc, 0.01f));
+			strokeRoundRect(card, r.inset(std::max(0.5f, 0.5f * u)), p.radius, std::max(1.0f, u),
+				Paint::linear({0, r.y}, {0, r.bottom()}, {{0, Color{0, 0, 0, 0.45f}}, {0.5f, Color{0, 0, 0, 0.1f}}, {1, Color{1, 1, 1, 0.07f}}}));
+			continue;
+		}
+		fillRoundRect(card, r, p.radius, Paint::linear({r.x, r.y}, {r.right(), r.bottom()}, {{0, metaA}, {1, metaB}}));
+		// A faint light on the upper edge of the tile.
 		fillRoundRect(card, r, p.radius, Paint::linear({0, r.y}, {0, r.y + std::min(r.h, 26 * u)},
-			{{0, Color{1, 1, 1, 0.045f}}, {1, Color{1, 1, 1, 0}}}));
+			{{0, Color{1, 1, 1, 0.06f}}, {1, Color{1, 1, 1, 0}}}));
 	}
 }
 
@@ -202,56 +214,72 @@ void auraCard(Image &card, const Style &s, const DisplayContent &c, const LayerS
 {
 	const Layout &L = set.layout;
 	const Rect r{0, 0, static_cast<float>(card.width()), static_cast<float>(card.height())};
-	bleed(card, c, set.palette, r, 1.25f, 0.9f);
-	// Deepen toward the type so it always reads, lighter near the cover.
-	const Color deep = set.palette.deep;
-	const bool side = horizontal(s);
-	if (side) {
-		const float ax = L.artVisible ? L.art.right() - L.card.x : 0;
-		fillRoundRect(card, r, 0, Paint::linear({ax, 0}, {r.w, 0}, {{0, deep.withAlpha(0.28f)}, {0.35f, deep.withAlpha(0.52f)}, {1, deep.withAlpha(0.66f)}}));
-	} else {
-		fillRoundRect(card, r, 0, Paint::linear({0, 0}, {0, r.h}, {{0, deep.withAlpha(0.3f)}, {0.45f, deep.withAlpha(0.56f)}, {1, deep.withAlpha(0.7f)}}));
+	// The panel is a softened crop of the cover itself, over a floor of its own colour so
+	// a dark cover never makes a black slab.
+	const Oklch dom = lchOf(set.palette.dominant);
+	fill(card, r, 0, lch(std::clamp(dom.L, 0.32f, 0.5f), std::min(dom.C, 0.12f), dom.h));
+	if (L.artVisible) {
+		Image crop = coverCrop(c, set.palette, card.width(), card.height());
+		adjustColor(crop, 1.1f, 0.95f);
+		composite(card, crop, 0, 0, 0.82f);
 	}
-	fillRoundRect(card, r, 0, Paint::linear({0, 0}, {0, std::min(r.h, 40 * u)}, {{0, Color{1, 1, 1, 0.07f}}, {1, Color{1, 1, 1, 0}}}));
+	// A scrim toward the type keeps white text at 4.5:1 without dimming it to black.
+	const Color deep = lch(std::clamp(lchOf(set.palette.deep).L, 0.12f, 0.2f), std::min(lchOf(set.palette.deep).C, 0.06f), lchOf(set.palette.deep).h);
+	if (horizontal(s)) {
+		const float ax = L.artVisible ? L.art.right() - L.card.x : 0;
+		fillRoundRect(card, r, 0, Paint::linear({ax - 20 * u, 0}, {r.w, 0}, {{0, deep.withAlpha(0.3f)}, {0.3f, deep.withAlpha(0.5f)}, {1, deep.withAlpha(0.56f)}}));
+	} else {
+		fillRoundRect(card, r, 0, Paint::linear({0, 0}, {0, r.h}, {{0, deep.withAlpha(0.32f)}, {0.4f, deep.withAlpha(0.52f)}, {1, deep.withAlpha(0.6f)}}));
+	}
+	fillRoundRect(card, r, 0, Paint::linear({0, 0}, {0, std::min(r.h, 40 * u)}, {{0, Color{1, 1, 1, 0.1f}}, {1, Color{1, 1, 1, 0}}}));
 }
 
 void galleryCard(Image &card, const Style &s, const LayerSet &set, float u)
 {
 	const Layout &L = set.layout;
 	const Rect r{0, 0, static_cast<float>(card.width()), static_cast<float>(card.height())};
-	vertical(card, r, 0, shade(s.surfaceColor, 0.012f), shade(s.surfaceColor, -0.018f));
-	mottle(card, static_cast<uint32_t>(set.serial), 0.05f, 10.0f * u, false);
-	// A painted accent edge: one deliberate stroke of the cover's color.
-	const float e = std::max(2.0f, std::round(3 * u));
-	if (horizontal(s))
-		fill(card, {0, 0, e, r.h}, 0, set.accent);
-	else
-		fill(card, {0, 0, r.w, e}, 0, set.accent);
+	// A cool plaster wall, lit from the upper left.
+	vertical(card, r, 0, shade(s.surfaceColor, 0.014f), shade(s.surfaceColor, -0.02f));
+	fillRoundRect(card, r, 0, Paint::radial({r.w * 0.12f, -r.h * 0.2f}, std::max(r.w, r.h) * 0.95f,
+		{{0, Color{1, 1, 1, 0.22f}}, {1, Color{1, 1, 1, 0}}}));
+	mottle(card, static_cast<uint32_t>(set.serial), 0.035f, 12.0f * u, false);
 	if (!L.artVisible || L.feature.empty())
 		return;
 	const Rect f = localRect(L.feature, L.card), m = localRect(L.feature2, L.card), a = localRect(L.art, L.card);
-	dropShadow(card, f, 0, 9 * u, 4 * u, Color{0.12f, 0.09f, 0.06f, 0.34f});
-	dropShadow(card, f, 0, 1.5f * u, 1 * u, Color{0, 0, 0, 0.3f});
-	// The frame: a dark moulding with a lit top edge.
-	fillRoundRect(card, f, 0, Paint::linear({f.x, f.y}, {f.x + f.w * 0.3f, f.bottom()}, {{0, Color::hex("#3a342d")}, {1, Color::hex("#1b1815")}}));
-	strokeRoundRect(card, f.inset(0.5f), 0, std::max(1.0f, 0.75f * u), Paint::linear({0, f.y}, {0, f.bottom()}, {{0, Color{1, 1, 1, 0.22f}}, {1, Color{1, 1, 1, 0.02f}}}));
-	// The mat and its bevelled window.
-	vertical(card, m, 0, Color::hex("#faf8f3"), Color::hex("#f0ece4"));
-	fillRoundRect(card, m, 0, Paint::linear({m.x, m.y}, {m.x, m.y + std::min(m.h, 10 * u)}, {{0, Color{0, 0, 0, 0.10f}}, {1, Color{0, 0, 0, 0}}}));
-	const float b = std::max(1.0f, std::round(1.5f * u));
-	fill(card, a.inset(-b), 0, Color::hex("#fffdf8"));
-	strokeRoundRect(card, a.inset(-b), 0, std::max(1.0f, 0.75f * u), Paint::solid(Color{0, 0, 0, 0.12f}));
+	// The shadow falls down and to the right, away from the light.
+	dropShadow(card, f.translated(4 * u, 0), 0, 11 * u, 7 * u, Color{0.05f, 0.06f, 0.08f, 0.30f});
+	dropShadow(card, f.translated(1 * u, 0), 0, 2 * u, 1.5f * u, Color{0, 0, 0, 0.32f});
+	// The moulding: satin charcoal with a lit outer edge and a shaded inner lip.
+	fillRoundRect(card, f, 0, Paint::linear({f.x, f.y}, {f.right(), f.bottom()}, {{0, Color::hex("#34373b")}, {0.5f, Color::hex("#222427")}, {1, Color::hex("#121315")}}));
+	const float lw = std::max(1.0f, 0.75f * u);
+	fill(card, {f.x, f.y, f.w, lw}, 0, Color{1, 1, 1, 0.26f});
+	fill(card, {f.x, f.y, lw, f.h}, 0, Color{1, 1, 1, 0.16f});
+	fill(card, {m.x - lw, m.bottom(), m.w + 2 * lw, lw}, 0, Color{1, 1, 1, 0.12f});
+	fill(card, {m.right(), m.y - lw, lw, m.h + 2 * lw}, 0, Color{1, 1, 1, 0.08f});
+	fill(card, {m.x - lw, m.y - lw, m.w + 2 * lw, lw}, 0, Color{0, 0, 0, 0.5f});
+	fill(card, {m.x - lw, m.y - lw, lw, m.h + 2 * lw}, 0, Color{0, 0, 0, 0.4f});
+	// The mat, shaded by the moulding along its top and left, and its bevelled window.
+	vertical(card, m, 0, Color::hex("#f7f6f2"), Color::hex("#eeede8"));
+	const float sh = std::min(m.h, 7 * u);
+	fillRoundRect(card, {m.x, m.y, m.w, sh}, 0, Paint::linear({0, m.y}, {0, m.y + sh}, {{0, Color{0, 0, 0, 0.16f}}, {1, Color{0, 0, 0, 0}}}));
+	fillRoundRect(card, {m.x, m.y, sh, m.h}, 0, Paint::linear({m.x, 0}, {m.x + sh, 0}, {{0, Color{0, 0, 0, 0.1f}}, {1, Color{0, 0, 0, 0}}}));
+	const float b = std::max(1.0f, std::round(2 * u));
+	fill(card, a.inset(-b), 0, Color::hex("#fffefb"));
+	fill(card, {a.x - b, a.bottom(), a.w + 2 * b, b}, 0, Color{0, 0, 0, 0.07f});
+	fill(card, {a.right(), a.y - b, b, a.h + 2 * b}, 0, Color{0, 0, 0, 0.05f});
+	strokeRoundRect(card, a.inset(-b), 0, std::max(1.0f, 0.6f * u), Paint::solid(Color{0, 0, 0, 0.10f}));
 }
 
 void indexCard(Image &card, const Style &s, const LayerSet &set, float u)
 {
 	const Layout &L = set.layout;
 	const Rect r{0, 0, static_cast<float>(card.width()), static_cast<float>(card.height())};
-	vertical(card, r, 0, shade(s.surfaceColor, 0.018f), shade(s.surfaceColor, -0.01f));
+	// Graphite stock, a touch lighter at the head, with consistent hairlines.
+	vertical(card, r, 0, shade(s.surfaceColor, 0.02f), shade(s.surfaceColor, -0.012f));
+	fill(card, {0, 0, r.w, std::max(1.0f, u)}, 0, Color{1, 1, 1, 0.06f});
 	for (const auto &p : L.panels)
 		if (p.role == 9)
-			fill(card, localRect(p.rect, L.card), 0, Color{1, 1, 1, 0.11f});
-	(void)u;
+			fill(card, localRect(p.rect, L.card), 0, Color{1, 1, 1, 0.13f});
 }
 
 void columnCard(Image &card, const Style &s, const DisplayContent &c, const LayerSet &set, float u)
@@ -263,11 +291,19 @@ void columnCard(Image &card, const Style &s, const DisplayContent &c, const Laye
 	if (L.panels.empty())
 		return;
 	const Rect col = localRect(L.panels[0].rect, L.card);
-	if (s.layout == LayoutMode::Vertical) {
-		// A colour spine in the cover's muted accent.
+	if (s.layout == LayoutMode::Vertical || s.layout == LayoutMode::Square) {
+		// A colour spine in the cover's muted accent; in Square the cover's light carries
+		// on past it across the field.
 		Oklch a = lchOf(set.palette.accent);
 		const Color spine = lch(0.42f, std::min(a.C, 0.11f), a.h);
 		vertical(card, col, 0, shade(spine, 0.03f), shade(spine, -0.04f));
+		if (!L.feature.empty() && L.artVisible) {
+			// The band: the cover's own two tones, top to foot, dimming away from it.
+			const Rect band = localRect(L.feature, L.card);
+			const Oklch d = lchOf(set.palette.dominant), dp = lchOf(set.palette.deep);
+			vertical(card, band, 0, lch(std::clamp(d.L * 0.7f, 0.22f, 0.42f), std::min(d.C, 0.09f), d.h), lch(std::clamp(dp.L, 0.1f, 0.2f), std::min(dp.C, 0.06f), dp.h));
+			fillRoundRect(card, band, 0, Paint::linear({band.x, 0}, {band.right(), 0}, {{0, Color{0, 0, 0, 0.0f}}, {1, Color{0, 0, 0, 0.35f}}}));
+		}
 		return;
 	}
 	if (L.artVisible) {
@@ -284,32 +320,60 @@ void cassetteCard(Image &card, const Style &s, const LayerSet &set, float u)
 {
 	const Layout &L = set.layout;
 	const Color plastic = s.surfaceColor.mix(set.palette.deep, 0.22f);
+	const bool compact = s.layout == LayoutMode::CompactHorizontal;
 	for (const auto &p : L.panels) {
 		const Rect r = localRect(p.rect, L.card);
+		if (p.role == 9) {
+			fill(card, r, 0, Color::hex("#1d1b18").withAlpha(0.55f)); // the counter's printed rules
+			continue;
+		}
 		if (p.role == 2) {
 			// The J-card: printed stock tinted by the cover, with a colour spine.
 			const Oklch d = lchOf(set.palette.dominant);
 			const Color paper = lch(0.93f, std::min(0.035f, d.C * 0.4f), d.h);
-			vertical(card, r, p.radius, shade(paper, 0.015f), shade(paper, -0.02f));
+			vertical(card, r, p.radius, shade(paper, 0.015f), shade(paper, -0.025f));
 			fill(card, {r.x, r.y, std::max(3.0f, std::round(5 * u)), r.h}, 0, set.accent);
 			continue;
 		}
-		vertical(card, r, p.radius, shade(plastic, 0.05f), shade(plastic, -0.02f));
-		// Moulded detail: the tape-guide bump along the foot of the shell.
-		if (s.layout != LayoutMode::CompactHorizontal) {
-			const float tw = r.w * 0.56f, bw = r.w * 0.66f, th = r.h * 0.13f;
-			const float cx = r.cx(), y1 = r.bottom() - std::max(1.0f, u), y0 = y1 - th;
-			const std::vector<Vec2> bump{{cx - tw * 0.5f, y0}, {cx + tw * 0.5f, y0}, {cx + bw * 0.5f, y1}, {cx - bw * 0.5f, y1}};
-			fillConvex(card, bump, Paint::solid(shade(plastic, 0.025f)));
-			strokeConvex(card, bump, std::max(1.0f, 0.75f * u), Paint::solid(Color{0, 0, 0, 0.25f}));
+		// The shell, cast on whatever it overlaps.
+		if (L.panels.size() > 1)
+			dropShadow(card, r, p.radius, 6 * u, 2.5f * u, Color{0, 0, 0, 0.45f});
+		vertical(card, r, p.radius, shade(plastic, 0.05f), shade(plastic, -0.025f));
+		if (compact) {
+			const float sr = std::max(1.5f, 2.0f * u), si = std::max(4.0f, 6.0f * u);
+			for (const Vec2 &sc : {Vec2{r.x + si, r.y + si}, Vec2{r.right() - si, r.y + si}, Vec2{r.x + si, r.bottom() - si}, Vec2{r.right() - si, r.bottom() - si}})
+				circle(card, sc.x, sc.y, sr, Paint::solid(Color::hex("#4a4b50")));
+			continue;
 		}
-		// Screws.
-		const float sr = std::max(1.5f, 2.2f * u), si = std::max(5.0f, 7.5f * u);
-		const Vec2 screws[4] = {{r.x + si, r.y + si}, {r.right() - si, r.y + si}, {r.x + si, r.bottom() - si}, {r.right() - si, r.bottom() - si}};
+		// Bevel: a raised inner face with a lit top edge and a shaded lip.
+		const float bv = std::round(4 * u);
+		const Rect face = r.inset(bv);
+		strokeRoundRect(card, r.inset(std::max(0.5f, 0.5f * u)), p.radius, std::max(1.0f, u), Paint::linear({0, r.y}, {0, r.bottom()},
+			{{0, Color{1, 1, 1, 0.16f}}, {0.5f, Color{1, 1, 1, 0.03f}}, {1, Color{0, 0, 0, 0.3f}}}));
+		strokeRoundRect(card, face, std::max(1.0f, p.radius - bv), std::max(1.0f, 0.75f * u), Paint::linear({0, face.y}, {0, face.bottom()},
+			{{0, Color{0, 0, 0, 0.28f}}, {1, Color{1, 1, 1, 0.07f}}}));
+		// The foot: the raised tape-guide zone with the head openings.
+		const float tw = r.w * 0.58f, bw = r.w * 0.7f, th = r.h * 0.15f;
+		const float cx = r.cx(), y1 = r.bottom() - std::max(1.0f, u), y0 = y1 - th;
+		const std::vector<Vec2> bump{{cx - tw * 0.5f, y0}, {cx + tw * 0.5f, y0}, {cx + bw * 0.5f, y1}, {cx - bw * 0.5f, y1}};
+		fillConvex(card, bump, Paint::linear({0, y0}, {0, y1}, {{0, shade(plastic, 0.035f)}, {1, shade(plastic, 0.0f)}}));
+		strokeConvex(card, bump, std::max(1.0f, 0.75f * u), Paint::solid(Color{0, 0, 0, 0.3f}));
+		const Color hole = Color{0, 0, 0, 0.62f};
+		const float oh = th * 0.42f, oy = y1 - oh - th * 0.12f;
+		fill(card, {std::round(cx - r.w * 0.045f), std::round(oy), std::round(r.w * 0.09f), std::round(oh)}, std::max(1.0f, u), hole); // head
+		for (float k : {-1.0f, 1.0f}) {
+			fill(card, {std::round(cx + k * r.w * 0.12f - oh * 0.5f), std::round(oy), std::round(oh), std::round(oh)}, std::max(1.0f, u), hole); // pinch roller
+			circle(card, cx + k * r.w * 0.21f, oy + oh * 0.5f, oh * 0.32f, Paint::solid(hole)); // guide
+		}
+		// Five screws: four corners and one in the foot.
+		const float sr = std::max(1.5f, 2.3f * u), si = std::max(6.0f, 9.0f * u);
+		const Vec2 screws[5] = {{r.x + si, r.y + si}, {r.right() - si, r.y + si}, {r.x + si, r.bottom() - si}, {r.right() - si, r.bottom() - si},
+			{cx, y0 - sr * 2.2f}};
 		for (const Vec2 &sc : screws) {
-			circle(card, sc.x, sc.y + 0.5f * u, sr, Paint::solid(Color{0, 0, 0, 0.35f}));
-			circle(card, sc.x, sc.y, sr, Paint::radial({sc.x - sr * 0.3f, sc.y - sr * 0.3f}, sr * 1.4f, {{0, Color::hex("#8a8b90")}, {1, Color::hex("#3a3b40")}}));
-			fill(card, {sc.x - sr * 0.7f, sc.y - 0.35f * u, sr * 1.4f, std::max(0.75f, 0.7f * u)}, 0, Color{0, 0, 0, 0.5f});
+			circle(card, sc.x, sc.y + 0.6f * u, sr * 1.15f, Paint::solid(Color{0, 0, 0, 0.35f}));
+			circle(card, sc.x, sc.y, sr, Paint::radial({sc.x - sr * 0.3f, sc.y - sr * 0.3f}, sr * 1.4f, {{0, Color::hex("#9a9ba0")}, {1, Color::hex("#3a3b40")}}));
+			fillRotatedRoundRect(card, {sc.x - sr * 0.75f, sc.y - 0.35f * u, sr * 1.5f, std::max(0.75f, 0.7f * u)}, 0, 0.5f, Paint::solid(Color{0, 0, 0, 0.55f}));
+			fillRotatedRoundRect(card, {sc.x - sr * 0.75f, sc.y - 0.35f * u, sr * 1.5f, std::max(0.75f, 0.7f * u)}, 0, 0.5f + kPi * 0.5f, Paint::solid(Color{0, 0, 0, 0.55f}));
 		}
 	}
 	// The label.
@@ -318,7 +382,7 @@ void cassetteCard(Image &card, const Style &s, const LayerSet &set, float u)
 		const Color paper = Color::hex("#efe8d8").mix(set.accent, 0.05f);
 		dropShadow(card, lab, 3 * u, 1.5f * u, 0.5f * u, Color{0, 0, 0, 0.35f});
 		vertical(card, lab, 3 * u, paper, shade(paper, -0.03f));
-		const float stripe = std::round(lab.h * (s.layout == LayoutMode::CompactHorizontal ? 0.16f : 0.13f));
+		const float stripe = std::round(lab.h * (compact ? 0.16f : 0.13f));
 		Image band(card.width(), card.height());
 		fill(band, {lab.x, lab.y, lab.w, stripe}, 0, set.accent);
 		fill(band, {lab.x, lab.y + stripe, lab.w, std::max(1.0f, 0.75f * u)}, 0, shade(set.accent, -0.12f));
@@ -327,15 +391,22 @@ void cassetteCard(Image &card, const Style &s, const LayerSet &set, float u)
 		applyMask(band, clip, false);
 		composite(card, band, 0, 0);
 	}
-	// The window: smoked glass over the reels (drawn beneath this surface).
+	// The counter's printed rules go on the label (panels of role 9 come first in
+	// paint order, so repaint them over it).
+	for (const auto &p : L.panels)
+		if (p.role == 9)
+			fill(card, localRect(p.rect, L.card), 0, Color::hex("#1d1b18").withAlpha(0.55f));
+	// The window: smoked glass over the reels (drawn beneath this surface), set into a
+	// recessed frame.
 	if (!L.feature.empty()) {
 		const Rect w = localRect(L.feature, L.card);
-		const float wr = std::min(w.h * 0.32f, 8 * u);
-		fill(card, w.inset(-std::max(1.5f, 2 * u)), wr + 2 * u, shade(plastic, -0.06f));
+		const float wr = std::min(w.h * 0.3f, 7 * u);
+		const float fr = std::max(2.0f, 3 * u);
+		fillRoundRect(card, w.inset(-fr), wr + fr, Paint::linear({0, w.y - fr}, {0, w.bottom() + fr}, {{0, shade(plastic, -0.07f)}, {1, shade(plastic, 0.03f)}}));
 		punch(card, w, wr);
 		fillRoundRect(card, w, wr, Paint::linear({w.x, w.y}, {w.x + w.w * 0.4f, w.bottom()},
 			{{0, Color{1, 1, 1, 0.10f}}, {0.45f, Color{1, 1, 1, 0.02f}}, {1, Color{0, 0, 0, 0.14f}}}));
-		strokeRoundRect(card, w, wr, std::max(1.0f, 0.75f * u), Paint::solid(Color{1, 1, 1, 0.10f}));
+		strokeRoundRect(card, w, wr, std::max(1.0f, 0.75f * u), Paint::solid(Color{1, 1, 1, 0.12f}));
 	}
 }
 
@@ -344,64 +415,66 @@ void jewelCard(Image &card, const Style &s, const LayerSet &set, float u)
 	const Layout &L = set.layout;
 	const Rect r{0, 0, static_cast<float>(card.width()), static_cast<float>(card.height())};
 	const Color base = s.artworkBackground ? s.surfaceColor.mix(set.palette.deep, 0.35f) : s.surfaceColor;
-	vertical(card, r, 0, shade(base, 0.02f), shade(base, -0.01f));
+	vertical(card, r, 0, shade(base, 0.025f), shade(base, -0.012f));
 	if (L.artVisible && !L.feature.empty()) {
 		const Rect d = localRect(L.feature, L.card);
-		circle(card, d.cx(), d.cy(), d.w * 0.75f, Paint::radial({d.cx(), d.cy()}, d.w * 0.75f, {{0, set.accent.withAlpha(0.10f)}, {1, set.accent.withAlpha(0)}}));
+		// The disc's contact shadow on the card, and a little of its colour bounced back.
+		circle(card, d.cx(), d.cy(), d.w * 0.72f, Paint::radial({d.cx(), d.cy()}, d.w * 0.72f, {{0, set.accent.withAlpha(0.08f)}, {1, set.accent.withAlpha(0)}}));
+		Image sh(card.width(), card.height());
+		circle(sh, d.cx() + 2 * u, d.cy() + 5 * u, d.w * 0.5f, Paint::solid(Color{0, 0, 0, 0.5f}));
+		blur(sh, 6 * u);
+		composite(card, sh, 0, 0);
 	}
-	(void)u;
 }
 
 void radioCard(Image &card, const Style &s, const LayerSet &set, float u)
 {
 	const Layout &L = set.layout;
 	const Rect r{0, 0, static_cast<float>(card.width()), static_cast<float>(card.height())};
-	// Brushed faceplate.
-	vertical(card, r, 0, shade(s.surfaceColor, 0.04f), shade(s.surfaceColor, -0.025f));
-	mottle(card, static_cast<uint32_t>(set.serial * 31u), 0.06f, 1.0f, true);
-	fill(card, {0, 0, r.w, std::max(1.0f, u)}, 0, Color{1, 1, 1, 0.14f});
-	// The display window.
-	if (!L.feature.empty()) {
-		const Rect d = localRect(L.feature, L.card);
+	// Brushed aluminium: a light silver plate, horizontal grain, a lit top edge.
+	vertical(card, r, 0, shade(s.surfaceColor, 0.035f), shade(s.surfaceColor, -0.05f));
+	mottle(card, static_cast<uint32_t>(set.serial * 31u), 0.09f, 1.0f, true);
+	fill(card, {0, 0, r.w, std::max(1.0f, u)}, 0, Color{1, 1, 1, 0.55f});
+	fill(card, {0, r.h - std::max(1.0f, u), r.w, std::max(1.0f, u)}, 0, Color{0, 0, 0, 0.22f});
+	const Color amber = set.accent;
+	// A smoked-glass window set into the plate: a shaded bevel above, a lit lip below.
+	auto glass = [&](const Rect &d, float glow) {
 		const float dr = std::max(2.0f, 3 * u);
-		fill(card, d.inset(-std::max(1.0f, u)), dr + u, Color{0, 0, 0, 0.45f});
-		vertical(card, d, dr, Color::hex("#0b0c0d"), Color::hex("#121314"));
-		fillRoundRect(card, d, dr, Paint::radial({d.cx(), d.bottom()}, d.w * 0.7f, {{0, set.accent.withAlpha(0.07f)}, {1, set.accent.withAlpha(0)}}));
-		fillRoundRect(card, d, dr, Paint::linear({0, d.y}, {0, d.cy()}, {{0, Color{1, 1, 1, 0.045f}}, {1, Color{1, 1, 1, 0}}}));
-	}
-	// The dial lane: scale, ticks every 1/20 and majors every quarter.
+		const float bv = std::max(1.0f, 1.25f * u);
+		fill(card, d.inset(-bv * 1.5f).translated(0, bv * 0.5f), dr + bv, Color{1, 1, 1, 0.45f});
+		fill(card, d.inset(-bv * 1.5f).translated(0, -bv * 0.5f), dr + bv, Color{0, 0, 0, 0.42f});
+		vertical(card, d, dr, Color::hex("#0c0d0f"), Color::hex("#17181b"));
+		fillRoundRect(card, d, dr, Paint::radial({d.cx(), d.bottom() + d.h * 0.2f}, std::max(d.w, d.h) * 0.8f,
+			{{0, amber.withAlpha(glow)}, {0.6f, amber.withAlpha(glow * 0.3f)}, {1, amber.withAlpha(0)}}));
+		fillRoundRect(card, d, dr, Paint::linear({d.x, d.y}, {d.x + d.w * 0.35f, d.bottom()},
+			{{0, Color{1, 1, 1, 0.07f}}, {0.4f, Color{1, 1, 1, 0.015f}}, {0.42f, Color{1, 1, 1, 0}}, {1, Color{1, 1, 1, 0}}}));
+	};
+	if (!L.feature.empty())
+		glass(localRect(L.feature, L.card), 0.09f);
+	// The scale window: backlit, calibrated every 1/40 with majors every 1/8.
 	if (!L.feature2.empty()) {
 		const Rect lane = localRect(L.feature2, L.card);
-		fill(card, lane, std::max(2.0f, 2 * u), Color{0, 0, 0, 0.32f});
-		strokeRoundRect(card, lane, std::max(2.0f, 2 * u), std::max(1.0f, 0.75f * u), Paint::linear({0, lane.y}, {0, lane.bottom()}, {{0, Color{0, 0, 0, 0.3f}}, {1, Color{1, 1, 1, 0.08f}}}));
+		glass(lane, 0.16f);
 		if (L.progressVisible) {
 			const Rect pr = localRect(L.progress, L.card);
-			fill(card, pr, 0, set.accent.withAlpha(0.32f));
+			fill(card, pr, 0, amber.withAlpha(0.45f));
 			const float tw = std::max(1.0f, 0.9f * u);
-			for (int i = 0; i <= 20; ++i) {
+			for (int i = 0; i <= 40; ++i) {
 				const bool major = i % 5 == 0;
-				const float x = std::round(pr.x + pr.w * i / 20.0f - tw * 0.5f);
-				const float th = (major ? 8.0f : 4.5f) * u;
-				fill(card, {x, pr.y - th - 2 * u, tw, th}, 0, set.accent.withAlpha(major ? 0.62f : 0.32f));
+				const float x = std::round(pr.x + pr.w * i / 40.0f - tw * 0.5f);
+				const float th = (major ? 8.5f : 4.0f) * u;
+				fill(card, {x, pr.y - th - 2 * u, tw, th}, 0, amber.withAlpha(major ? 0.85f : 0.45f));
 			}
 		}
 	}
-	// Decorative tuning knob.
-	for (const auto &p : L.panels) {
-		if (p.role != 5)
-			continue;
-		const Rect k = localRect(p.rect, L.card);
-		const float R = k.w * 0.5f;
-		circle(card, k.cx(), k.cy() + 2 * u, R + u, Paint::solid(Color{0, 0, 0, 0.35f}));
-		circle(card, k.cx(), k.cy(), R, Paint::radial({k.cx() - R * 0.35f, k.cy() - R * 0.4f}, R * 1.6f, {{0, Color::hex("#5a5b5e")}, {1, Color::hex("#18181a")}}));
-		for (int i = 0; i < 36; ++i) {
-			const float a = i * 2 * kPi / 36;
-			const float rr = R - 1.6f * u;
-			fillRotatedRoundRect(card, {k.cx() + std::sin(a) * rr - 0.5f * u, k.cy() - std::cos(a) * rr - 1.4f * u, std::max(0.75f, u), 2.8f * u}, 0, a,
-					     Paint::solid(Color{1, 1, 1, i % 2 ? 0.05f : 0.14f}));
+	// Faceplate screws at the corners.
+	if (s.layout != LayoutMode::CompactHorizontal) {
+		const float sr = std::max(1.5f, 2.1f * u), si = std::max(5.0f, 8.0f * u);
+		for (const Vec2 &sc : {Vec2{si, si}, Vec2{r.w - si, si}, Vec2{si, r.h - si}, Vec2{r.w - si, r.h - si}}) {
+			circle(card, sc.x, sc.y + 0.5f * u, sr * 1.1f, Paint::solid(Color{0, 0, 0, 0.25f}));
+			circle(card, sc.x, sc.y, sr, Paint::radial({sc.x - sr * 0.3f, sc.y - sr * 0.3f}, sr * 1.5f, {{0, Color::hex("#f1f2f3")}, {1, Color::hex("#8d9094")}}));
+			fill(card, {sc.x - sr * 0.7f, sc.y - 0.35f * u, sr * 1.4f, std::max(0.75f, 0.7f * u)}, 0, Color{0, 0, 0, 0.35f});
 		}
-		circle(card, k.cx(), k.cy(), R * 0.62f, Paint::radial({k.cx() - R * 0.2f, k.cy() - R * 0.25f}, R, {{0, Color::hex("#4a4b4e")}, {1, Color::hex("#202022")}}));
-		circle(card, k.cx(), k.cy() - R * 0.42f, std::max(1.2f, 1.6f * u), Paint::solid(set.accent));
 	}
 }
 
@@ -410,21 +483,21 @@ void terminalCard(Image &card, const Style &s, const LayerSet &set, float u)
 	const Layout &L = set.layout;
 	const Rect r{0, 0, static_cast<float>(card.width()), static_cast<float>(card.height())};
 	fill(card, r, 0, s.surfaceColor);
-	fillRoundRect(card, r, 0, Paint::radial({r.w * 0.35f, r.h * 0.3f}, std::max(r.w, r.h) * 0.9f, {{0, set.accent.withAlpha(0.035f)}, {1, set.accent.withAlpha(0)}}));
+	fillRoundRect(card, r, 0, Paint::radial({r.w * 0.3f, r.h * 0.25f}, std::max(r.w, r.h) * 0.9f, {{0, set.accent.withAlpha(0.045f)}, {1, set.accent.withAlpha(0)}}));
 	// Faint scan lines.
 	const int pitch = std::max(2, static_cast<int>(std::round(3 * u)));
 	for (int y = 0; y < card.height(); y += pitch)
-		fill(card, {0, static_cast<float>(y), r.w, 1}, 0, Color{1, 1, 1, 0.018f});
-	for (const auto &p : L.panels)
-		if (p.role == 9)
-			fill(card, localRect(p.rect, L.card), 0, set.accent.withAlpha(0.22f));
+		fill(card, {0, static_cast<float>(y), r.w, 1}, 0, Color{1, 1, 1, 0.016f});
+	// A thin status rule along the top edge, in the phosphor.
+	fill(card, {0, 0, r.w, std::max(1.0f, u)}, 0, set.accent.withAlpha(0.28f));
 	if (!L.feature2.empty()) {
 		// Bordered viewport with corner brackets.
 		const Rect v = localRect(L.feature2, L.card);
 		const float lw = std::max(1.0f, u);
-		strokeRoundRect(card, v, 0, lw, Paint::solid(set.accent.withAlpha(0.28f)));
-		const float b = std::round(9 * u);
-		const Color bc = set.accent.withAlpha(0.85f);
+		fill(card, v, 0, Color{1, 1, 1, 0.02f});
+		strokeRoundRect(card, v, 0, lw, Paint::solid(set.accent.withAlpha(0.22f)));
+		const float b = std::round(10 * u);
+		const Color bc = set.accent.withAlpha(0.9f);
 		const Vec2 cs[4] = {{v.x, v.y}, {v.right(), v.y}, {v.x, v.bottom()}, {v.right(), v.bottom()}};
 		for (int i = 0; i < 4; ++i) {
 			const float sx = i % 2 ? -1.0f : 1.0f, sy = i / 2 ? -1.0f : 1.0f;
@@ -470,20 +543,17 @@ void paperCard(Image &card, const Style &s, const LayerSet &set, float u)
 {
 	const Layout &L = set.layout;
 	const Rect r{0, 0, static_cast<float>(card.width()), static_cast<float>(card.height())};
-	vertical(card, r, 0, shade(s.surfaceColor, 0.012f), shade(s.surfaceColor, -0.022f));
-	mottle(card, static_cast<uint32_t>(set.serial * 13u + 7u), 0.06f, 7.0f * u, false);
-	for (const auto &p : L.panels)
-		if (p.role == 9)
-			fill(card, localRect(p.rect, L.card), 0, Color{0.12f, 0.1f, 0.08f, 0.22f});
-	if (!L.feature.empty())
-		fill(card, localRect(L.feature, L.card), 0, set.accent);
-	if (L.artVisible && !L.feature2.empty()) {
-		// A mounted print: white border, contact shadow.
-		const Rect ph = localRect(L.feature2, L.card);
-		dropShadow(card, ph, 0, 6 * u, 3 * u, Color{0.15f, 0.1f, 0.05f, 0.18f});
-		dropShadow(card, ph, 0, 1.2f * u, 0.8f * u, Color{0, 0, 0, 0.22f});
-		fill(card, ph, 0, Color::hex("#fcfbf7"));
+	// Warm newsprint with a barely-there grain; printed ink rules.
+	vertical(card, r, 0, shade(s.surfaceColor, 0.01f), shade(s.surfaceColor, -0.02f));
+	mottle(card, static_cast<uint32_t>(set.serial * 13u + 7u), 0.045f, 3.0f * u, false);
+	const Color ink = s.titleColor;
+	for (const auto &p : L.panels) {
+		if (p.role == 8)
+			fill(card, localRect(p.rect, L.card), 0, ink.withAlpha(0.9f));
+		else if (p.role == 9)
+			fill(card, localRect(p.rect, L.card), 0, ink.withAlpha(0.55f));
 	}
+	(void)u;
 }
 
 void kineticCard(Image &card, const Style &s, const LayerSet &set, float u)
@@ -534,12 +604,14 @@ void duotoneCard(Image &card, const Style &s, const LayerSet &set, float u)
 
 void parallaxCard(Image &card, const Style &s, const DisplayContent &c, const LayerSet &set, float u)
 {
+	// The back plate: the cover's own light, lifted so it never reads as a black slab.
 	const Rect r{0, 0, static_cast<float>(card.width()), static_cast<float>(card.height())};
-	const Color deep = s.artworkBackground ? set.palette.deep : s.surfaceColor;
-	vertical(card, r, 0, shade(deep, 0.02f), shade(deep, -0.04f));
+	const Oklch dk = lchOf(s.artworkBackground ? set.palette.deep : s.surfaceColor);
+	const Color deep = lch(std::max(dk.L, 0.2f), std::min(dk.C, 0.06f), dk.h);
+	vertical(card, r, 0, shade(deep, 0.03f), shade(deep, -0.03f));
 	if (set.layout.artVisible)
-		bleed(card, c, set.palette, r, 1.1f, 0.7f, 0.42f);
-	fillRoundRect(card, r, 0, Paint::radial({r.w * 0.5f, r.h * 0.5f}, std::max(r.w, r.h) * 0.75f, {{0.5f, Color{0, 0, 0, 0}}, {1, Color{0, 0, 0, 0.28f}}}));
+		bleed(card, c, set.palette, r, 1.15f, 0.85f, 0.55f);
+	fillRoundRect(card, r, 0, Paint::radial({r.w * 0.3f, r.h * 0.25f}, std::max(r.w, r.h) * 0.9f, {{0.4f, Color{0, 0, 0, 0}}, {1, Color{0, 0, 0, 0.22f}}}));
 	(void)u;
 }
 
@@ -551,6 +623,13 @@ void cinemaCard(Image &card, const Style &s, const DisplayContent &c, const Laye
 	if (!L.artVisible || L.feature.empty())
 		return;
 	const Rect f = localRect(L.feature, L.card), a = localRect(L.art, L.card);
+	// Spill: the screen's light falls faintly on the dark around it.
+	{
+		const Oklch d = lchOf(set.palette.dominant);
+		const Color spill = lch(std::clamp(d.L, 0.45f, 0.62f), std::min(d.C, 0.1f), d.h);
+		const float rad = std::max(f.w, f.h) * 0.95f;
+		fillRoundRect(card, r, 0, Paint::radial({f.cx(), f.cy()}, rad, {{0, spill.withAlpha(0.2f)}, {0.55f, spill.withAlpha(0.07f)}, {1, spill.withAlpha(0)}}));
+	}
 	// The held frame: the cover's own light behind it, a vignette and letterbox bars.
 	Image frame(static_cast<int>(std::lround(f.w)), static_cast<int>(std::lround(f.h)));
 	{
@@ -569,41 +648,60 @@ void cinemaCard(Image &card, const Style &s, const DisplayContent &c, const Laye
 	composite(card, frame, static_cast<int>(std::lround(f.x)), static_cast<int>(std::lround(f.y)));
 }
 
+// Ticket stock: warm card, faintly tinted by the cover; the stub is the same stock
+// printed a shade deeper.
+Color ticketStock(const Style &s, const Palette &p)
+{
+	const Oklch a = lchOf(p.accent), base = lchOf(s.surfaceColor);
+	if (a.C < 0.04f)
+		return s.surfaceColor;
+	return lch(base.L, std::min(0.022f, 0.01f + a.C * 0.08f), a.h);
+}
+
 void ticketCard(Image &card, const Style &s, const LayerSet &set, float u)
 {
 	const Layout &L = set.layout;
 	const Rect r{0, 0, static_cast<float>(card.width()), static_cast<float>(card.height())};
-	const Color body = s.surfaceColor.mix(set.palette.deep, 0.22f);
-	vertical(card, r, 0, shade(body, 0.02f), shade(body, -0.012f));
-	mottle(card, static_cast<uint32_t>(set.serial * 5u + 3u), 0.035f, 6.0f * u, false);
-	if (L.feature.empty())
+	const Color stock = ticketStock(s, set.palette);
+	vertical(card, r, 0, shade(stock, 0.012f), shade(stock, -0.012f));
+	mottle(card, static_cast<uint32_t>(set.serial * 5u + 3u), 0.03f, 3.0f * u, false);
+	const Color ink = s.titleColor;
+	const Color rule = set.accent;
+	const bool compact = s.layout == LayoutMode::CompactHorizontal;
+	const float bi = std::round((compact ? 5 : 7) * u);
+	const float lw = std::max(1.0f, 1.25f * u), hair = std::max(0.75f, 0.6f * u);
+	// A printed double border, kept clear of the notches.
+	auto border = [&](const Rect &b) {
+		const float rr = std::max(2.0f, L.cardRadius - bi);
+		strokeRoundRect(card, b, rr, lw, Paint::solid(rule.withAlpha(0.62f)));
+		const float g = std::round(3 * u);
+		strokeRoundRect(card, b.inset(g), std::max(1.0f, rr - g), hair, Paint::solid(rule.withAlpha(0.32f)));
+	};
+	if (L.feature.empty()) {
+		border(r.inset(bi));
 		return;
+	}
 	const Rect stub = localRect(L.feature, L.card);
-	const Oklch a = lchOf(set.palette.accent);
-	const Color stubC = a.C > 0.04f ? lch(0.3f, std::min(0.09f, a.C * 0.6f), a.h) : shade(body, 0.05f);
-	vertical(card, stub, 0, shade(stubC, 0.02f), shade(stubC, -0.015f));
-	// Perforation: a dashed seam that stops short of the notches.
-	const float dash = std::round(4 * u), gap = std::round(3 * u), lw = std::max(1.0f, 1.25f * u);
-	const float n = L.notchRadius + 3 * u;
-	const Color pc{1, 1, 1, 0.22f};
+	const Oklch st = lchOf(stock);
+	const Color stubC = lch(st.L - 0.045f, st.C + 0.012f, st.h);
+	vertical(card, stub, 0, shade(stubC, 0.01f), shade(stubC, -0.012f));
+	mottle(card, static_cast<uint32_t>(set.serial * 7u + 1u), 0.015f, 3.0f * u, false);
+	const float n = L.notchRadius;
+	// Perforation: a row of punched dots between the notches.
+	const float dot = std::max(0.9f, 1.15f * u), pitch = std::round(5.5f * u);
+	const Color hole = ink.withAlpha(0.34f);
 	if (L.splitVertical) {
-		const float x = L.split - L.card.x - lw * 0.5f;
-		for (float y = n; y + dash <= r.h - n; y += dash + gap)
-			fill(card, {std::round(x), std::round(y), lw, dash}, lw * 0.5f, pc);
-		// A printed barcode down the stub's outer edge.
-		const float bx = stub.right() - std::round(12 * u), bh = stub.h * 0.56f, by = stub.cy() - bh * 0.5f;
-		uint32_t seed = static_cast<uint32_t>(set.artworkHash ^ (set.artworkHash >> 32)) | 1u;
-		for (float y = by; y < by + bh;) {
-			seed = hash32(seed);
-			const float h = (1 + (seed & 3)) * std::max(1.0f, 0.75f * u);
-			if (seed & 4)
-				fill(card, {bx, y, std::round(6 * u), h}, 0, Color{1, 1, 1, 0.16f});
-			y += h + std::max(1.0f, 0.75f * u);
-		}
+		const float x = L.split - L.card.x;
+		border({bi, bi, x - n * 0.5f - bi * 2, r.h - bi * 2});
+		border({x + n * 0.5f + bi, bi, r.w - x - n * 0.5f - bi * 2, r.h - bi * 2});
+		for (float y = n + pitch; y <= r.h - n - pitch * 0.5f; y += pitch)
+			circle(card, x, y, dot, Paint::solid(hole));
 	} else {
-		const float y = L.split - L.card.y - lw * 0.5f;
-		for (float x = n; x + dash <= r.w - n; x += dash + gap)
-			fill(card, {std::round(x), std::round(y), dash, lw}, lw * 0.5f, pc);
+		const float y = L.split - L.card.y;
+		border({bi, bi, r.w - bi * 2, y - n * 0.5f - bi * 2});
+		border({bi, y + n * 0.5f + bi, r.w - bi * 2, r.h - y - n * 0.5f - bi * 2});
+		for (float x = n + pitch; x <= r.w - n - pitch * 0.5f; x += pitch)
+			circle(card, x, y, dot, Paint::solid(hole));
 	}
 }
 
@@ -618,9 +716,12 @@ void tuneStudioAccent(const Style &s, LayerSet &set)
 	case Composition::Duotone:
 		duotoneFields(set.palette, set.tones[0], set.tones[1]);
 		break;
-	case Composition::Broadcast:
-		set.tones[0] = Color::hex("#f2f1ed");
+	case Composition::Broadcast: {
+		// The band: a light card faintly tinted by the cover, never pure white.
+		const Oklch a = lchOf(set.palette.accent);
+		set.tones[0] = a.C > 0.04f ? lch(0.955f, std::min(a.C * 0.16f, 0.016f), a.h) : Color::hex("#f2f1ed");
 		break;
+	}
 	default:
 		break;
 	}
@@ -631,6 +732,7 @@ void tuneStudioAccent(const Style &s, LayerSet &set)
 	switch (s.composition) {
 	case Composition::Gallery:
 	case Composition::Paper:
+	case Composition::Ticket:
 		// Ink on light stock.
 		a = colorful ? Oklch{std::clamp(a.L, 0.46f, 0.56f), std::clamp(a.C, 0.08f, 0.15f), a.h} : Oklch{0.34f, 0.01f, 1.2f};
 		break;
@@ -800,8 +902,8 @@ void studioLayers(const Style &s, const DisplayContent &c, LayerSet &set, float 
 		set.tones[0] = s.surfaceColor;
 		break;
 	case Composition::Cassette: {
-		set.tones[0] = Color::hex("#3d2b20");
-		set.tones[1] = Color::hex("#0f0f11");
+		set.tones[0] = Color::hex("#5e412c");
+		set.tones[1] = Color::hex("#1b1b1f");
 		set.tones[2] = Color{0, 0, 0, 0.35f};
 		if (L.hubRadius <= 0)
 			break;
@@ -828,19 +930,24 @@ void studioLayers(const Style &s, const DisplayContent &c, LayerSet &set, float 
 	case Composition::Jewel: {
 		if (!L.artVisible || L.feature.empty() || set.placeholder)
 			break;
-		// The disc (rotates), its fixed iridescent light, and the case frame above it.
+		// The disc (rotates): silver data side, mirror band, clear clamping ring with its
+		// stacking ring, and printed matrix marks so the turn reads. Its light (fixed): a
+		// conic iridescence rasterized once per track.
 		const int D = std::max(8, static_cast<int>(std::lround(L.feature.w)));
 		const float R = D * 0.5f;
 		Image disc(D, D);
-		circle(disc, R, R, R, Paint::radial({R * 0.8f, R * 0.75f}, R * 1.3f, {{0, Color::hex("#eef0f3")}, {0.6f, Color::hex("#c3c8cf")}, {1, Color::hex("#9aa0a9")}}));
-		for (float rr = R * 0.5f; rr < R - 2 * u; rr += std::max(1.5f, 2.2f * u))
-			strokeRoundRect(disc, {R - rr, R - rr, rr * 2, rr * 2}, rr, std::max(0.5f, 0.5f * u), Paint::solid(Color{0, 0, 0, 0.035f}));
-		// Printed face: the cover's colors, with an asymmetric band so the turn reads.
-		const Oklch d = lchOf(set.palette.dominant);
-		circle(disc, R, R, R * 0.47f, Paint::solid(lch(std::clamp(d.L, 0.35f, 0.7f), std::min(d.C, 0.14f), d.h)));
-		fillArc(disc, R, R, R * 0.4f, R * 0.07f, 0.3f, kPi * 1.25f, set.palette.accent.withAlpha(0.95f), 0);
-		fillArc(disc, R, R, R * 0.29f, R * 0.025f, 2.4f, kPi * 0.7f, Color{1, 1, 1, 0.55f}, 0);
-		circle(disc, R, R, R * 0.17f, Paint::solid(Color{0.92f, 0.94f, 0.96f, 0.55f}));
+		circle(disc, R, R, R, Paint::radial({R * 0.78f, R * 0.72f}, R * 1.35f, {{0, Color::hex("#f3f4f6")}, {0.55f, Color::hex("#c9cdd3")}, {1, Color::hex("#a2a8b1")}}));
+		strokeRoundRect(disc, {0.5f, 0.5f, D - 1.0f, D - 1.0f}, R - 0.5f, std::max(1.0f, 0.9f * u), Paint::solid(Color{1, 1, 1, 0.55f}));
+		for (float rr = R * 0.4f; rr < R - 2 * u; rr += std::max(1.5f, 2.4f * u))
+			strokeRoundRect(disc, {R - rr, R - rr, rr * 2, rr * 2}, rr, std::max(0.5f, 0.45f * u), Paint::solid(Color{0, 0, 0, 0.03f}));
+		circle(disc, R, R, R * 0.36f, Paint::solid(Color::hex("#b9bec6"))); // mirror band
+		circle(disc, R, R, R * 0.3f, Paint::radial({R * 0.9f, R * 0.85f}, R * 0.4f, {{0, Color{0.95f, 0.96f, 0.98f, 0.9f}}, {1, Color{0.82f, 0.85f, 0.9f, 0.75f}}})); // clamping area
+		strokeRoundRect(disc, {R - R * 0.22f, R - R * 0.22f, R * 0.44f, R * 0.44f}, R * 0.22f, std::max(0.75f, 0.9f * u), Paint::solid(Color{0, 0, 0, 0.16f})); // stacking ring
+		// Matrix marks and one printed accent arc: the cues that make rotation visible.
+		fillArc(disc, R, R, R * 0.33f, std::max(0.75f, R * 0.012f), 0.4f, 1.1f, Color{0, 0, 0, 0.3f}, 0);
+		fillArc(disc, R, R, R * 0.33f, std::max(0.75f, R * 0.012f), 2.2f, 0.45f, Color{0, 0, 0, 0.3f}, 0);
+		fillArc(disc, R, R, R * 0.9f, std::max(1.0f, R * 0.03f), 3.6f, 1.25f, set.accent.withAlpha(0.75f), 0);
+		fillArc(disc, R, R, R * 0.84f, std::max(0.75f, R * 0.01f), 3.6f, 0.7f, Color{0, 0, 0, 0.22f}, 0);
 		Image hole(D, D);
 		circle(hole, R, R, R * 0.075f, Paint::solid(Color{1, 1, 1, 1}));
 		applyMask(disc, hole, true);
@@ -850,12 +957,25 @@ void studioLayers(const Style &s, const DisplayContent &c, LayerSet &set, float 
 		set.parts[0].box = L.feature;
 
 		Image sheen(D, D);
-		fillRoundRect(sheen, {0, 0, (float)D, (float)D}, R, Paint::linear({0, 0}, {(float)D, (float)D},
-			{{0.15f, Color{1.0f, 0.55f, 0.8f, 0.0f}}, {0.35f, Color{1.0f, 0.55f, 0.8f, 0.16f}}, {0.5f, Color{0.5f, 0.9f, 1.0f, 0.18f}},
-			 {0.62f, Color{1.0f, 0.95f, 0.55f, 0.14f}}, {0.8f, Color{1, 1, 1, 0}}}));
-		Image hub2(D, D);
-		circle(hub2, R, R, R * 0.47f, Paint::solid(Color{1, 1, 1, 1}));
-		applyMask(sheen, hub2, true);
+		for (int y = 0; y < D; ++y) {
+			uint8_t *px = sheen.row(y);
+			for (int x = 0; x < D; ++x, px += 4) {
+				const float dx = x + 0.5f - R, dy = y + 0.5f - R;
+				const float rad = std::sqrt(dx * dx + dy * dy) / R;
+				if (rad > 0.985f || rad < 0.37f)
+					continue;
+				const float th = std::atan2(dy, dx);
+				// Two light lobes (a lamp above-left) and a hue that cycles twice around.
+				const float lobe = std::pow(0.5f + 0.5f * std::cos(2.0f * (th + 2.3f)), 3.0f);
+				const float edge = std::clamp((0.985f - rad) / 0.04f, 0.0f, 1.0f) * std::clamp((rad - 0.37f) / 0.05f, 0.0f, 1.0f);
+				const float aIr = (0.05f + 0.3f * lobe) * edge;
+				const Color c = lch(0.82f, 0.11f, 2.0f * th + rad * 2.4f);
+				px[0] = static_cast<uint8_t>(std::lround(c.b * aIr * 255.0f));
+				px[1] = static_cast<uint8_t>(std::lround(c.g * aIr * 255.0f));
+				px[2] = static_cast<uint8_t>(std::lround(c.r * aIr * 255.0f));
+				px[3] = static_cast<uint8_t>(std::lround(aIr * 255.0f));
+			}
+		}
 		set.parts[1].image = share(std::move(sheen));
 		set.parts[1].id = nextImageId();
 		set.parts[1].dst = L.feature;
@@ -867,6 +987,11 @@ void studioLayers(const Style &s, const DisplayContent &c, LayerSet &set, float 
 		Image frame(cw + pad * 2, chh + pad * 2);
 		const Rect cr{(float)pad, (float)pad, (float)cw, (float)chh};
 		dropShadow(frame, cr, 1.5f * u, 8 * u, 3 * u, Color{0, 0, 0, 0.45f});
+		// Thickness: the case's back edge shows past its front, down and to the right.
+		const float tk = std::max(1.5f, 2.5f * u);
+		strokeRoundRect(frame, cr.translated(tk, tk), 1.5f * u, std::max(1.0f, 0.75f * u), Paint::solid(Color{1, 1, 1, 0.12f}));
+		fill(frame, {cr.right(), cr.y + tk, tk, cr.h}, 0, Color{1, 1, 1, 0.07f});
+		fill(frame, {cr.x + tk, cr.bottom(), cr.w, tk}, 0, Color{1, 1, 1, 0.05f});
 		const Rect hinge{cr.x, cr.y, L.art.x - cs.x, cr.h};
 		fillRoundRect(frame, hinge, 0, Paint::linear({hinge.x, 0}, {hinge.right(), 0}, {{0, Color::hex("#2f3238e6")}, {1, Color::hex("#1a1c20e6")}}));
 		for (float x = hinge.x + 2 * u; x < hinge.right() - u; x += std::max(2.0f, 2.5f * u))
@@ -879,7 +1004,7 @@ void studioLayers(const Style &s, const DisplayContent &c, LayerSet &set, float 
 		break;
 	}
 	case Composition::Radio:
-		set.tones[0] = set.accent.mix(Color{1, 0.35f, 0.2f, 1}, 0.35f);
+		set.tones[0] = set.accent.mix(Color{1, 0.97f, 0.9f, 1}, 0.55f); // a bright, warm needle
 		break;
 	case Composition::Terminal:
 		set.tones[0] = set.accent;
@@ -899,31 +1024,31 @@ void studioLayers(const Style &s, const DisplayContent &c, LayerSet &set, float 
 		set.tones[0] = Color{0, 0, 0, 0.5f};
 		break;
 	case Composition::Parallax: {
-		// The slab under the cover and the plane under the type, moved apart by the scene.
-		const float pad = std::ceil(18 * u);
-		if (L.artVisible && !L.feature.empty()) {
-			const Rect f = L.feature;
-			Image slab(static_cast<int>(std::ceil(f.w + pad * 2)), static_cast<int>(std::ceil(f.h + pad * 2)));
+		// The cover's cast shadow and the text plane: separate planes the scene moves apart.
+		if (L.artVisible) {
+			const Rect f = L.art;
+			const float pad = std::ceil(34 * u);
+			Image sh(static_cast<int>(std::ceil(f.w + pad * 2)), static_cast<int>(std::ceil(f.h + pad * 2)));
 			const Rect lr{pad, pad, f.w, f.h};
-			dropShadow(slab, lr, L.artRadius + 2 * u, 12 * u, 5 * u, Color{0, 0, 0, 0.4f});
-			const Oklch sec = lchOf(set.palette.secondary);
-			const Color sc = lch(0.34f, std::min(sec.C, 0.1f), sec.h);
-			vertical(slab, lr, L.artRadius + 2 * u, shade(sc, 0.04f), shade(sc, -0.03f));
-			strokeRoundRect(slab, lr, L.artRadius + 2 * u, std::max(1.0f, 0.75f * u), Paint::solid(Color{1, 1, 1, 0.1f}));
-			set.parts[0].image = share(std::move(slab));
+			dropShadow(sh, lr.translated(4 * u, 0), L.artRadius, 18 * u, 12 * u, Color{0, 0, 0, 0.62f});
+			dropShadow(sh, lr, L.artRadius, 4 * u, 3 * u, Color{0, 0, 0, 0.35f});
+			set.parts[0].image = share(std::move(sh));
 			set.parts[0].id = nextImageId();
 			set.parts[0].dst = {f.x - pad, f.y - pad, f.w + pad * 2, f.h + pad * 2};
 			set.parts[0].box = f;
 		}
 		if (!L.feature2.empty()) {
+			const float pad = std::ceil(20 * u);
 			const Rect f = L.feature2;
 			Image plane(static_cast<int>(std::ceil(f.w + pad * 2)), static_cast<int>(std::ceil(f.h + pad * 2)));
 			const Rect lr{pad, pad, f.w, f.h};
-			const float rr = std::min(14 * u, f.h * 0.5f);
-			dropShadow(plane, lr, rr, 10 * u, 4 * u, Color{0, 0, 0, 0.22f});
-			fillRoundRect(plane, lr, rr, Paint::linear({0, lr.y}, {0, lr.bottom()}, {{0, set.palette.deep.mix(Color{1, 1, 1, 1}, 0.1f).withAlpha(0.72f)},
-				{1, set.palette.deep.withAlpha(0.78f)}}));
-			strokeRoundRect(plane, lr, rr, std::max(1.0f, 0.75f * u), Paint::linear({0, lr.y}, {0, lr.bottom()}, {{0, Color{1, 1, 1, 0.16f}}, {1, Color{1, 1, 1, 0.04f}}}));
+			const float rr = std::min(std::max(8 * u, L.cardRadius - 4 * u), f.h * 0.5f);
+			dropShadow(plane, lr, rr, 14 * u, 7 * u, Color{0, 0, 0, 0.34f});
+			const Oklch d = lchOf(set.palette.deep);
+			const Color top = lch(std::clamp(d.L + 0.05f, 0.18f, 0.27f), std::min(d.C, 0.05f), d.h, 0.9f);
+			const Color bot = lch(std::clamp(d.L - 0.02f, 0.12f, 0.2f), std::min(d.C, 0.04f), d.h, 0.92f);
+			fillRoundRect(plane, lr, rr, Paint::linear({0, lr.y}, {0, lr.bottom()}, {{0, top}, {1, bot}}));
+			strokeRoundRect(plane, lr, rr, std::max(1.0f, 0.75f * u), Paint::linear({0, lr.y}, {0, lr.bottom()}, {{0, Color{1, 1, 1, 0.2f}}, {1, Color{1, 1, 1, 0.04f}}}));
 			set.parts[1].image = share(std::move(plane));
 			set.parts[1].id = nextImageId();
 			set.parts[1].dst = {f.x - pad, f.y - pad, f.w + pad * 2, f.h + pad * 2};
@@ -937,6 +1062,27 @@ void studioLayers(const Style &s, const DisplayContent &c, LayerSet &set, float 
 	(void)c;
 }
 
+std::string studioLabelText(const Style &s, Layout::Field f)
+{
+	const bool lower = s.composition == Composition::Terminal;
+	switch (f) {
+	case Layout::Field::Artist: return lower ? "artist" : "Artist";
+	case Layout::Field::Album: return lower ? "album" : "Album";
+	case Layout::Field::Elapsed: return lower ? "elapsed" : "Elapsed";
+	case Layout::Field::Remaining: return lower ? "remaining" : "Remaining";
+	case Layout::Field::Title: return lower ? "title" : "Title";
+	}
+	return {};
+}
+
+Color studioLabelColor(const Style &s, const LayerSet &set)
+{
+	if (s.composition == Composition::Terminal)
+		return set.accent.withAlpha(0.64f);
+	// Index: a quiet neutral that still holds 4.5:1 on the graphite.
+	return ensureContrast(Color::hex("#8e908c"), s.surfaceColor, 4.6f);
+}
+
 void studioColors(const Style &s, LayerSet &set, Color &title, Color &artist, Color &album)
 {
 	switch (s.composition) {
@@ -945,7 +1091,7 @@ void studioColors(const Style &s, LayerSet &set, Color &title, Color &artist, Co
 		title = A;
 		artist = A.withAlpha(0.86f);
 		album = A.withAlpha(0.66f);
-		set.trackColor = A.withAlpha(0.16f);
+		set.trackColor = A.withAlpha(0.2f);
 		set.timeColor = A.withAlpha(0.8f);
 		set.accent = A;
 		break;
@@ -959,6 +1105,7 @@ void studioColors(const Style &s, LayerSet &set, Color &title, Color &artist, Co
 		const Color band = set.tones[0];
 		artist = ensureContrast(Color::hex("#141518"), band, 7.0f);
 		album = ensureContrast(Color::hex("#141518b0"), band, 4.5f);
+		set.timeColor = ensureContrast(Color::hex("#141518c0"), band, 4.5f);
 		// The tab and the lower-third rule both run on the plate.
 		set.trackColor = Color{1, 1, 1, 0.16f};
 		set.accent = ensureContrast(set.accent, set.surfaceTone, 3.2f);

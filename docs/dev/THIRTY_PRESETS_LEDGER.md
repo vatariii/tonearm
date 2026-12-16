@@ -22,26 +22,26 @@ Branch `feature/thirty-presets`, from `main` at `04caed9`. Durable record of the
 | 8 | `frequency` | Frequency | existing | Spectrum | 520×100 | 680×188 | 380×380 | 320×500 | unchanged |
 | 9 | `chromatic` | Chromatic | existing | – | 520×116 | 640×200 | 380×380 | 320×500 | unchanged |
 | 10 | `arcade` | Arcade | existing | – | 500×112 | 640×196 | 380×380 | 320×500 | unchanged |
-| 11 | `capsule` | Capsule | new | – | 520×120 | 640×212 | 380×380 | 320×440 | the open island is `card`; the resting pill sits inside it. |
-| 12 | `mosaic` | Mosaic | new | – | 520×120 | 660×196 | 380×380 | 320×520 | separate tiles with transparent gutters. |
-| 13 | `aura` | Aura | new | – | 520×124 | 660×204 | 380×380 | 320×470 | a crisp cover overlapping a soft panel made of its own light. |
-| 14 | `gallery` | Gallery | new | – | 520×124 | 660×212 | 380×380 | 320×450 | a matted, framed cover and a wall caption. |
-| 15 | `index` | Index | new | – | 520×112 | 640×188 | 380×380 | 320×450 | a catalog record on a baseline grid with an index stripe. |
-| 16 | `column` | Column | new | – | 520×116 | 660×200 | 400×400 | 320×460 | an art column and a type column on either side of one continuous seam. |
-| 17 | `cassette` | Cassette | new | – | 520×128 | 640×232 | 380×380 | 320×520 | a shell with a label, a window and two reels (and a J-card above it |
-| 18 | `jewel` | Jewel | new | – | 520×124 | 660×212 | 380×380 | 320×420 | a clear case with its disc slipping out from behind it. |
-| 19 | `radio` | Radio | new | – | 540×124 | 680×212 | 380×380 | 320×520 | a receiver faceplate with a display window and a tuning-style dial. |
-| 20 | `terminal` | Terminal | new | – | 520×112 | 660×196 | 380×380 | 320×450 | monospaced fields, a status prompt and character-cell progress. |
-| 21 | `broadcast` | Broadcast | new | – | 540×112 | 680×176 | 380×380 | 320×500 | a stepped lower third - title plate over an offset secondary band. |
-| 22 | `metro` | Metro | new | – | 520×120 | 660×196 | 380×380 | 320×450 | a route line whose playhead is the real elapsed fraction. |
-| 23 | `paper` | Paper | new | – | 520×124 | 660×212 | 380×380 | 320×460 | a printed clipping with a mounted photograph and margin rules. |
+| 11 | `capsule` | Capsule | new | – | 520×120 | 640×212 | 380×380 | 320×440 | an island that opens for a new track and rests as a pill: one continuous, interruptible morph on fixed bounds. |
+| 12 | `mosaic` | Mosaic | new | – | 520×120 | 660×196 | 380×380 | 320×468 | separate tiles with transparent gutters; a cover-toned meta tile and an inset rail. |
+| 13 | `aura` | Aura | new | – | 520×124 | 660×204 | 380×380 | 320×470 | a crisp cover overlapping a panel made from a softened crop of the cover itself. |
+| 14 | `gallery` | Gallery | new | – | 520×124 | 660×228 | 380×380 | 320×450 | a cool plaster wall, a dark frame with a proper mat, and a wall label. |
+| 15 | `index` | Index | new | – | 520×112 | 640×188 | 380×380 | 320×450 | an archival catalogue card: a ruled data grid with real field labels and a registration stripe. |
+| 16 | `column` | Column | new | – | 520×116 | 660×200 | 400×400 | 320×484 | a slim colour spine; the whole cover and the type on one axis. |
+| 17 | `cassette` | Cassette | new | – | 520×128 | 640×256 | 380×380 | 320×520 | a shell with bevels, screws, a head opening and a window with real tape; a J-card behind it in Square/Vertical. |
+| 18 | `jewel` | Jewel | new | – | 520×124 | 660×212 | 380×380 | 320×420 | a clear case; a silver disc whose orientation cues turn under fixed iridescent light. |
+| 19 | `radio` | Radio | new | – | 540×124 | 680×212 | 380×380 | 320×520 | a brushed-aluminium receiver: smoked-glass display and a calibrated scale with an accent needle. |
+| 20 | `terminal` | Terminal | new | – | 520×112 | 660×196 | 380×380 | 320×450 | a character-cell interface: viewport, key column, prompt and cell progress. |
+| 21 | `broadcast` | Broadcast | new | – | 540×112 | 680×176 | 380×380 | 320×500 | a stepped lower third: a dark title plate over a light band with artist, album and times. |
+| 22 | `metro` | Metro | new | – | 520×120 | 660×196 | 380×380 | 320×450 | a route line whose playhead is the real elapsed fraction; terminals carry the times. |
+| 23 | `paper` | Paper | new | – | 520×124 | 660×212 | 380×380 | 320×460 | warm newsprint: an unframed printed photograph, a masthead rule and editorial ink. |
 | 24 | `kinetic` | Kinetic | new | – | 540×120 | 680×204 | 380×380 | 320×520 | type as the hero, the artist set on an accent block. |
-| 25 | `oscillo` | Oscillo | new | Waveform | 540×112 | 700×196 | 380×380 | 320×520 | cover, type and an inset scope showing the selected source's waveform. |
-| 26 | `duotone` | Duotone | new | – | 520×120 | 660×200 | 380×380 | 320×520 | two solid fields; the cover sits in one, the type in the other. |
-| 27 | `parallax` | Parallax | new | – | 520×128 | 660×212 | 380×380 | 320×480 | an ambient plate, an offset slab under the cover and a text plane. |
-| 28 | `cutout` | Cutout | new | – | 520×120 | 660×200 | 380×380 | 320×500 | no card; cover, type and rail float on their own. |
-| 29 | `cinema` | Cinema | new | – | 540×124 | 700×212 | 380×380 | 320×490 | the cover as a held frame in a matte, and a quiet title card. |
-| 30 | `ticket` | Ticket | new | – | 540×124 | 680×212 | 380×380 | 320×480 | a body and a stub on either side of a perforated seam with real notches. |
+| 25 | `oscillo` | Oscillo | new | Waveform | 540×112 | 700×196 | 380×380 | 320×520 | cover, type and an inset scope showing the selected source's real waveform. |
+| 26 | `duotone` | Duotone | new | – | 520×120 | 660×200 | 380×380 | 320×450 | two curated solid fields; the cover in one, the type in the other, progress on the seam. |
+| 27 | `parallax` | Parallax | new | – | 520×128 | 660×212 | 380×380 | 320×480 | three planes: a back plate, the raised cover with its cast shadow, a text plane crossing the plate's edge. |
+| 28 | `cutout` | Cutout | new | – | 520×120 | 660×200 | 380×380 | 320×500 | no card; cover, type and rail float on their own with a tight dark halo. |
+| 29 | `cinema` | Cinema | new | – | 540×124 | 700×212 | 380×380 | 320×548 | the whole cover held in a letterbox (a matted poster in Vertical), credits-style title card. |
+| 30 | `ticket` | Ticket | new | – | 540×124 | 680×212 | 380×380 | 320×480 | light printed stock: a body and a stub either side of a punched perforation with real notches. |
 
 Sizes are the default source sizes in px, shadow room included (`defaultSize` in `src/core/style.cpp`).
 
@@ -133,6 +133,37 @@ Every row: laid out by `tests/test_studio.cpp` (title and artist present, art in
 | Ticket | Vertical | 320×480 | Pass |  |
 
 The 40 existing combinations were re-rendered as regression sheets (`sheets/regression/` in the evidence ZIP) and compared by eye with their 0.4.2 look; the existing unit tests for them (layout, transition, audit bounds, Arcade) pass unchanged.
+## Studio refinement pass (final handoff)
+
+One coordinated pass over the twenty studio presets after the post-Gemini handoff. The ten original presets are untouched: their four-layout CPU sheets are pixel-identical to `2aaa4fd`. Shared plumbing that changed is opt-in per preset (it does nothing for the original ten):
+
+- **Two-line titles.** A studio layout may set `Layout::titleWrap`; when the title is too wide, the rasterizer lays out again with `titleLines = 2` and keeps the result only if artist and album stay visible and the title has a word break. Otherwise the single line and the existing marquee/ellipsis stay.
+- **Field labels** (`Layout::labels`) for Index and Terminal: real labels (artist, album, elapsed, remaining), never invented data.
+- `coverCrop` (Aura's panel): a softened crop of the cover, made once per track.
+
+| Preset | What changed |
+|---|---|
+| Capsule | Critically damped spring morph (no crossfade) on fixed bounds, interruptible; island text clipped to the morphing body. Square is a portrait island; titles wrap in Expanded/Square/Vertical. The 4 s open/rest stays. |
+| Mosaic | Art radius capped, gutters 6/8/10, meta tile toned from the cover, the rail an inset instrument. Square's time tile: remaining over elapsed. |
+| Aura | Panel made from a softened crop of the cover over a dominant-colour floor and scrim; Expanded panel 0.8 of the cover. |
+| Gallery | Cool plaster wall, dark frame, proper mat; two-line labels in Expanded/Square/Vertical. Expanded height 212→228. |
+| Index | Rebuilt in all four layouts as a ruled data grid with real field labels and a registration stripe. |
+| Column | 18u spine (was 30u). Square: the whole cover (no wide crop) over a tonal extension band. Vertical: the cover the field's full width, type directly under it. Compact/Expanded seam a 1u hairline. |
+| Cassette | Rebuilt shell (bevels, five screws, foot with head opening, recessed window, tape span), a counter box in Expanded, a J-card behind the shell in Square/Vertical. Tape packs follow elapsed time. Expanded height 232→256. |
+| Jewel | Silver disc with mirror band and matrix/accent arcs that turn; the iridescent sheen is a separate fixed layer. Case thickness, blurred contact shadow. |
+| Radio | The decorative knob is gone. Brushed-aluminium plate, smoked-glass display with amber backlight, 41-tick calibrated scale, needle glow in the accent. |
+| Terminal | Square rebuilt: a centred viewport with a key column (artist, album, elapsed, remaining). |
+| Broadcast | The plate carries only the title (two lines in Square/Vertical); a light, cover-tinted band holds artist over album and the times. Square/Vertical: cover, plate and band stepped and anchored to the foot. No LIVE label. |
+| Metro | Square: an L-shaped route down the left edge and along the foot. Vertical: the route runs the full card height. Elapsed at the first terminal, remaining at the last. |
+| Paper | Warm newsprint, unframed photograph, masthead rules; Square sidebar column; two-line headlines. |
+| Kinetic | Square/Vertical rebuilt type-first with two-line titles; Compact chip tightened. |
+| Oscillo | Brighter 1.6u trace core with a halo; Expanded scope 0.42 of the width; Square type top-aligned over a full-width scope; Vertical scope 0.28 of the height. Silence is a flat line. |
+| Duotone | Curated pair (held-back ink field, pale field turned in hue; neutral fallback). Square/Vertical: centred larger cover, progress along the seam inside the pale field, two-line title. Vertical height 520→450. |
+| Parallax | Three planes: plate inset under an overhanging cover, the cover's own cast shadow, a text plane crossing the plate edge. Depth offsets only during transitions; no drift. Square sets the times large on the plate. |
+| Cutout | Type column capped (300/360u) in Compact/Expanded; rails exactly the cover width in Square/Vertical; halo tightened to 4.5u. Surface alpha stays 0. |
+| Cinema | Compact/Expanded: a 16:9 letterbox strip. Square: a wide scope frame. Vertical: a matted poster. Credits order (artist above title), soft spill light, two-line titles. Vertical height 490→548. |
+| Ticket | Light, cover-tinted stock; double printed border; punched perforation; real notches; the stub carries the times and bar. The pseudo-barcode is gone. |
+
 ## Design rubric
 
 Each new preset was held to the same five tests during review:
@@ -160,7 +191,7 @@ Each new preset was held to the same five tests during review:
 
 | Check | Result |
 |---|---|
-| Unit tests, llvm-mingw 20261104 (clang, `-Wall -Wextra`), Release and Debug | 186 of 186 pass, including 8 new studio tests; no warnings from new code |
+| Unit tests, llvm-mingw 20261104 (clang, `-Wall -Wextra`) | 187 of 187 pass after the refinement pass (Broadcast's time-contrast check now measures the times against the band they sit on) |
 | Full plugin build against OBS 33.0.1 headers with llvm-mingw (diagnostic, SMTC stubbed) | Compiles and links `tonearm.dll`; only pre-existing warnings in untouched files |
 | CPU renders of all 120 combinations at default size | 20 new sheets + 10 regression sheets + 30-preset overview, reviewed by eye |
 | Motion strips | Track change for all 20 new presets; Capsule open/rest; Cassette, Jewel and Oscillo playing |
@@ -175,10 +206,9 @@ Each new preset was held to the same five tests during review:
 
 ## Known limitations and judgement calls
 
-- **Index square** puts the cover top-left with open field to its right. It reads as a catalog card and was kept; a centred variant is easy if preferred.
 - **Mosaic** art tiles use the card radius rather than a separate art radius (a TODO in `layout_studio.cpp`).
-- **Paper square** has a short accent rule beside the photograph as the "printed column"; it can look like a stray line at a glance.
-- Long titles scroll (the existing marquee) in narrow studio layouts: Capsule vertical, Duotone square, Oscillo square, Cinema square and vertical.
+- Very long titles still end in an ellipsis on the second line, or scroll (the existing marquee) where a second line would cost the album (for example Radio Expanded/Square, Kinetic Expanded, Cinema Expanded).
+- **Cutout** has no surface: its text contrast depends on the scene behind it. The tight dark halo helps on bright and busy scenes but cannot guarantee 4.5:1.
 - README, `docs/media/` previews and the release notes still describe ten presets. They should be regenerated after review, not before.
 
 ## Evidence

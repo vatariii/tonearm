@@ -39,6 +39,12 @@ bool showTimes(const Style &s, const LayoutContent &c)
 	return s.showProgress && s.times != TimeDisplay::Hidden && c.hasTimeline;
 }
 
+float titleBlockHeight(const FontSpec &f, int lines)
+{
+	const float lh = lineHeightFor(f);
+	return lines > 1 ? lh + std::round(f.sizePx * 1.1f) * static_cast<float>(lines - 1) : lh;
+}
+
 // Stacks the text block (title, artist, album) starting at y; returns the bottom.
 FontSpec sourceFont(const Style &s, float u)
 {
@@ -60,13 +66,20 @@ float stackText(Layout &L, const Style &s, const LayoutContent &c, float x, floa
 		L.source = box(x, y, w, sourceFont(s, u), align);
 		y += L.source.rect.h + std::round(space1 * u);
 	}
+	auto titleBox = [&](float ty) {
+		L.title = box(x, ty, w, tf, align);
+		if (c.titleLines > 1) {
+			L.title.lines = c.titleLines;
+			L.title.rect.h = titleBlockHeight(tf, c.titleLines);
+		}
+	};
 	if (artistFirst && c.hasArtist) {
 		L.artist = box(x, y, w, af, align);
 		y += L.artist.rect.h + gapTitle;
-		L.title = box(x, y, w, tf, align);
+		titleBox(y);
 		y += L.title.rect.h;
 	} else {
-		L.title = box(x, y, w, tf, align);
+		titleBox(y);
 		y += L.title.rect.h;
 		if (c.hasArtist) {
 			L.artist = box(x, y + gapTitle, w, af, align);
@@ -82,8 +95,8 @@ float stackText(Layout &L, const Style &s, const LayoutContent &c, float x, floa
 
 float textBlockHeight(const Style &s, const LayoutContent &c, float u)
 {
-	const bool artistFirst = s.composition == Composition::Editorial;
-	float h = lineHeightFor(scaled(s.titleFont, u));
+	const bool artistFirst = s.composition == Composition::Editorial || s.composition == Composition::Cinema;
+	float h = titleBlockHeight(scaled(s.titleFont, u), c.titleLines);
 	if (s.showSourceApp && c.hasSource)
 		h += lineHeightFor(sourceFont(s, u)) + std::round(space1 * u);
 	if (c.hasArtist)

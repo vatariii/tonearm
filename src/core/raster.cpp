@@ -301,7 +301,8 @@ static LayerImage textLayer(TextEngine &te, const std::string &str, const TextBo
 	const float y = box.rect.y + std::round((box.rect.h - run.metrics.lineHeight) * 0.5f);
 	if (glowAmount > 0) {
 		Image withGlow(run.image.width(), run.image.height());
-		glow(withGlow, run.image, 0, 0, 6.0f * u, glowTint, glowAmount);
+		// Cutout's dark halo hugs the glyphs; Neon's coloured glow breathes wider.
+		glow(withGlow, run.image, 0, 0, (s.composition == Composition::Cutout ? 4.5f : 6.0f) * u, glowTint, glowAmount);
 		composite(withGlow, run.image, 0, 0);
 		run.image = std::move(withGlow);
 	}
@@ -309,6 +310,81 @@ static LayerImage textLayer(TextEngine &te, const std::string &str, const TextBo
 	L.image = share(std::move(run.image));
 	L.id = nextImageId();
 	(void)s;
+	return L;
+}
+
+// A long studio title on two lines: the break that balances the two lines best while
+// the first fits; when no break lets the second line fit too, the fullest first line and
+// an ellipsized second. False when the title has no break at all (one long word, or
+// scripts written without spaces): the layout then keeps one line and the marquee.
+static bool splitTitle(TextEngine &te, const std::string &str, const FontSpec &font, float w, std::string &a, std::string &b)
+{
+	std::vector<size_t> breaks;
+	for (size_t i = 1; i + 1 < str.size(); ++i)
+		if (str[i] == ' ' && str[i - 1] != ' ')
+			breaks.push_back(i);
+	float best = 1e9f;
+	size_t pick = std::string::npos, greedy = std::string::npos;
+	for (size_t k : breaks) {
+		const float w1 = te.measure(str.substr(0, k), font).width;
+		if (w1 > w + 0.5f)
+			break;
+		greedy = k;
+		size_t r = k;
+		while (r < str.size() && str[r] == ' ')
+			++r;
+		const float w2 = te.measure(str.substr(r), font).width;
+		if (w2 <= w + 0.5f && std::max(w1, w2) < best - 0.5f) {
+			best = std::max(w1, w2);
+			pick = k;
+		}
+	}
+	if (pick == std::string::npos)
+		pick = greedy;
+	if (pick == std::string::npos)
+		return false;
+	a = str.substr(0, pick);
+	size_t r = pick;
+	while (r < str.size() && str[r] == ' ')
+		++r;
+	b = str.substr(r);
+	return !b.empty();
+}
+
+static LayerImage titleLayer2(TextEngine &te, const std::string &a, const std::string &b, const TextBox &box, const Color &color, int pad)
+{
+	LayerImage L;
+	const float overhang = box.font.italic ? std::ceil(box.font.sizePx * 0.14f) : 0.0f;
+	pad = std::max(pad, static_cast<int>(overhang) + 1);
+	TextRun r1 = te.render(a, box.font, color, box.rect.w, true, pad);
+	TextRun r2 = te.render(b, box.font, color, box.rect.w, true, pad);
+	if (r1.image.empty())
+		return L;
+	const float pitch = std::round(box.font.sizePx * 1.1f);
+	const float lh = std::max(1.0f, box.rect.h - pitch);
+	auto xFor = [&](const TextRun &r) {
+		const float w = std::min(r.metrics.width, box.rect.w);
+		if (box.align == TextAlign::Center)
+			return std::round((box.rect.w - w) * 0.5f);
+		if (box.align == TextAlign::Right)
+			return std::round(box.rect.w - w);
+		return 0.0f;
+	};
+	const float y1 = std::round((lh - r1.metrics.lineHeight) * 0.5f);
+	const int W = static_cast<int>(std::ceil(box.rect.w)) + pad * 2 + static_cast<int>(overhang);
+	const int H = static_cast<int>(std::ceil(y1 + pitch)) + std::max(r1.image.height(), r2.image.empty() ? 0 : r2.image.height()) + 1;
+	Image img(W, std::max(H, static_cast<int>(std::ceil(y1)) + r1.image.height()));
+	composite(img, r1.image, static_cast<int>(xFor(r1)), static_cast<int>(y1));
+	if (!r2.image.empty())
+		composite(img, r2.image, static_cast<int>(xFor(r2)), static_cast<int>(y1 + pitch));
+	L.naturalWidth = std::max(r1.metrics.width, r2.metrics.width);
+	L.emPx = box.font.sizePx;
+	L.overhang = overhang;
+	L.overflow = false;
+	L.box = box.rect;
+	L.dst = {box.rect.x - pad, box.rect.y - pad, static_cast<float>(img.width()), static_cast<float>(img.height())};
+	L.image = share(std::move(img));
+	L.id = nextImageId();
 	return L;
 }
 
@@ -327,6 +403,21 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 	lc.hasArtist = !c.artist.empty();
 	lc.hasTimeline = !set->placeholder;
 	set->layout = computeLayout(s, lc);
+	// Studio layouts that allow it take a too-long title on two lines, provided the second
+	// line costs nothing else (artist and album stay) and the title has a word break.
+	std::string titleA, titleB;
+	if (set->layout.titleWrap && set->layout.title.visible && !set->placeholder && !c.title.empty() &&
+	    te.measure(c.title, set->layout.title.font).width > set->layout.title.rect.w + 0.5f) {
+		LayoutContent two = lc;
+		two.titleLines = 2;
+		Layout L2 = computeLayout(s, two);
+		const Layout &L1 = set->layout;
+		if (L2.title.lines == 2 && L2.artist.visible == L1.artist.visible && L2.album.visible == L1.album.visible &&
+		    splitTitle(te, c.title, L2.title.font, L2.title.rect.w, titleA, titleB))
+			set->layout = std::move(L2);
+		else
+			titleA.clear();
+	}
 	const Layout &L = set->layout;
 	const float u = L.unit;
 	const Composition comp = s.composition;
@@ -454,6 +545,23 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 	} else {
 		set->surfaceTone = comp == Composition::Capsule ? Color{s.surfaceColor.r, s.surfaceColor.g, s.surfaceColor.b, 1}
 								: Color{0.06f, 0.06f, 0.07f, 1};
+	}
+	// Real field labels (Index, Terminal), printed with the surface: they never change
+	// within a layout, so they cost nothing per frame.
+	if (!L.labels.empty() && !set->placeholder) {
+		for (const Layout::Label &lb : L.labels) {
+			const std::string text = studioLabelText(s, lb.field);
+			if (text.empty() || !lb.box.visible || lb.box.rect.w <= 0)
+				continue;
+			TextRun run = te.render(text, lb.box.font, studioLabelColor(s, *set), lb.box.rect.w, true, 2);
+			if (run.image.empty())
+				continue;
+			float x = lb.box.rect.x;
+			if (lb.box.align == TextAlign::Right)
+				x = lb.box.rect.right() - run.metrics.width;
+			const float y = lb.box.rect.y + std::round((lb.box.rect.h - run.metrics.lineHeight) * 0.5f);
+			composite(surface, run.image, static_cast<int>(std::lround(x)) - run.pad, static_cast<int>(std::lround(y)) - run.pad);
+		}
 	}
 	set->surface.image = share(std::move(surface));
 	set->surface.id = nextImageId();
@@ -645,10 +753,13 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 	const bool neonGlow = comp == Composition::Neon && s.glowStrength > 0;
 	// Cutout floats type over an unknown scene: a soft dark halo carries its contrast.
 	const bool halo = comp == Composition::Cutout;
-	const int glowPad = neonGlow || halo ? static_cast<int>(std::ceil(10 * u)) : static_cast<int>(std::ceil(2 * u));
+	const int glowPad = neonGlow ? static_cast<int>(std::ceil(10 * u)) : halo ? static_cast<int>(std::ceil(8 * u)) : static_cast<int>(std::ceil(2 * u));
 	const Color haloTint{0, 0, 0, 1};
-	set->title = textLayer(te, c.title, L.title, titleC, marquee, glowPad, s, halo ? haloTint : set->accent,
-			       neonGlow ? 0.55f * s.glowStrength : (halo ? 0.62f : 0.0f), u);
+	if (L.title.lines == 2 && !titleA.empty())
+		set->title = titleLayer2(te, titleA, titleB, L.title, titleC, glowPad);
+	else
+		set->title = textLayer(te, c.title, L.title, titleC, marquee, glowPad, s, halo ? haloTint : set->accent,
+				       neonGlow ? 0.55f * s.glowStrength : (halo ? 0.62f : 0.0f), u);
 	set->artist = textLayer(te, c.artist, L.artist, artistC, marquee, glowPad, s, halo ? haloTint : set->accent, halo ? 0.62f : 0.0f, u);
 	set->album = textLayer(te, c.album, L.album, albumC, marquee, glowPad, s, halo ? haloTint : set->accent, halo ? 0.62f : 0.0f, u);
 	if (comp == Composition::Capsule) {
@@ -682,12 +793,12 @@ TimeLayers rasterizeTimes(const Style &s, const LayerSet &set, int elapsedSec, i
 		LayerImage li;
 		if (!box.visible)
 			return li;
-		TextRun run = te.render(str, box.font, set.timeColor, 0, false, halo ? static_cast<int>(std::ceil(9 * L.unit)) : 2);
+		TextRun run = te.render(str, box.font, set.timeColor, 0, false, halo ? static_cast<int>(std::ceil(8 * L.unit)) : 2);
 		if (run.image.empty())
 			return li;
 		if (halo) {
 			Image withGlow(run.image.width(), run.image.height());
-			glow(withGlow, run.image, 0, 0, 5.0f * L.unit, Color{0, 0, 0, 1}, 0.6f);
+			glow(withGlow, run.image, 0, 0, 4.5f * L.unit, Color{0, 0, 0, 1}, 0.6f);
 			composite(withGlow, run.image, 0, 0);
 			run.image = std::move(withGlow);
 		}
@@ -765,6 +876,21 @@ Image coverBleed(const DisplayContent &c, const Palette &pal, int w, int h)
 	adjustColor(small, 1.12f, 0.72f);
 	Image big = resize(small, w, h);
 	blur(big, 2.0f);
+	return big;
+}
+
+Image coverCrop(const DisplayContent &c, const Palette &pal, int w, int h)
+{
+	if (w <= 0 || h <= 0)
+		return Image(std::max(0, w), std::max(0, h));
+	// The cover cropped to fill the area and softened: its shapes still read, its
+	// detail does not compete with the sharp cover in front.
+	const int sw = std::max(8, w / 5), sh = std::max(8, h / 5);
+	Image small = artworkImage(c, pal, std::max(sw, sh), std::max(sw, sh));
+	small = coverFit(small, sw, sh, 0.5f);
+	blur(small, std::max(1.0f, std::min(sw, sh) * 0.06f));
+	Image big = resize(small, w, h);
+	blur(big, 3.0f);
 	return big;
 }
 

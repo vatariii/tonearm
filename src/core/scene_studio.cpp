@@ -75,9 +75,24 @@ void Scene::updateStudio(double t, float dt, const SceneInput &in, bool resuming
 			capsuleOpenUntil_ = std::max(capsuleOpenUntil_, t + 2.5);
 		const bool open = !calm && t < capsuleOpenUntil_ && status_ != PlaybackStatus::Paused;
 		const float target = open ? 1.0f : 0.0f;
-		capsuleM_ = calm || resuming ? target : approach(capsuleM_, target, fdt, 0.1f);
-		if (std::fabs(capsuleM_ - target) < 0.002f)
+		if (calm || resuming) {
 			capsuleM_ = target;
+			capsuleV_ = 0;
+		} else {
+			// A critically damped spring: no overshoot, no linear ramp, settles in ~0.7 s.
+			constexpr float w = 9.0f;
+			const int n = std::max(1, static_cast<int>(std::ceil(fdt / 0.008f)));
+			const float h = fdt / n;
+			for (int i = 0; i < n; ++i) {
+				capsuleV_ += (w * w * (target - capsuleM_) - 2.0f * w * capsuleV_) * h;
+				capsuleM_ += capsuleV_ * h;
+			}
+			capsuleM_ = std::clamp(capsuleM_, 0.0f, 1.0f);
+		}
+		if (std::fabs(capsuleM_ - target) < 0.002f && std::fabs(capsuleV_) < 0.05f) {
+			capsuleM_ = target;
+			capsuleV_ = 0;
+		}
 	}
 	studioLastStatus_ = status_;
 
@@ -146,7 +161,7 @@ void Scene::buildCapsuleFrame(double t, std::vector<DrawOp> &out)
 	const float p = P ? phase(t, transitionStart_, 0, transitionDuration()) : 1.0f;
 	const float dimArt = 1.0f - 0.38f * dim_;
 	const float dimText = 1.0f - 0.28f * dim_;
-	const float m = smooth(capsuleM_);
+	const float m = capsuleM_; // already eased by the spring
 	auto rrect = [&](const Rect &r, float radius, Color c, float softness = 0.0f) {
 		DrawOp op;
 		op.kind = DrawOp::Kind::RoundRect;
@@ -222,9 +237,32 @@ void Scene::buildCapsuleFrame(double t, std::vector<DrawOp> &out)
 			emitText(out, S.pillArtist, t, deck, base * rest * dimText, sh);
 		}
 	};
+	// While the body morphs, the island's text is clipped to it: nothing spills past the
+	// edge of a shape that is still opening or closing.
+	auto clipToBody = [&](size_t from) {
+		if (m >= 0.999f)
+			return;
+		const Rect b = transform(body);
+		for (size_t i = from; i < out.size(); ++i) {
+			DrawOp &op = out[i];
+			if (op.kind != DrawOp::Kind::Image)
+				continue;
+			if (!op.clip) {
+				op.clip = true;
+				op.clipRect = b;
+				op.fadeLeft = op.fadeRight = 0;
+			} else {
+				const float x0 = std::max(op.clipRect.x, b.x), y0 = std::max(op.clipRect.y, b.y);
+				const float x1 = std::min(op.clipRect.right(), b.right()), y1 = std::min(op.clipRect.bottom(), b.bottom());
+				op.clipRect = {x0, y0, std::max(0.0f, x1 - x0), std::max(0.0f, y1 - y0)};
+			}
+		}
+	};
+	const size_t textFrom = out.size();
 	if (P && transitionKind_ != TransitionKind::Artwork)
 		texts(*P, prev_, false);
 	texts(C, cur_, true);
+	clipToBody(textFrom);
 
 	if (C.placeholder)
 		return;
@@ -261,8 +299,10 @@ void Scene::buildCapsuleFrame(double t, std::vector<DrawOp> &out)
 	}
 	if (times_.layerSerial == C.serial && island > 0.0f) {
 		const float o = (P && transitionKind_ == TransitionKind::Track ? elementOpacityIn(kTimes, p) : 1.0f) * dimText * island;
+		const size_t a = out.size();
 		emitImage(out, times_.elapsed, o, {});
 		emitImage(out, times_.remaining, o, {});
+		clipToBody(a);
 	}
 }
 
@@ -383,17 +423,31 @@ void Scene::buildStudioFrame(double t, std::vector<DrawOp> &out)
 			const float ri = std::max(L.hubRadius, r[i] - std::max(0.75f, 0.75f * u));
 			rrect({h.x - ri, h.y - ri, ri * 2, ri * 2}, ri, pack);
 		}
+		// The tape span: leaving each pack at its foot and running across the window floor.
+		const float lw = std::max(1.0f, 1.25f * u);
+		const float ty = std::min(w.bottom() - lw - std::max(1.0f, u), std::max(L.hubs[0].y + r[0], L.hubs[1].y + r[1]));
+		Color tape = C.tones[0].mix(Color{0, 0, 0, 1}, 0.25f);
+		tape.a = gOpacity_;
+		rrect({w.x, ty, w.w, lw}, 0, tape);
 	}
 
+	// Parallax depth: plate, shadow, text plane and cover move by different amounts.
+	const float parallaxQ = P && comp == Composition::Parallax && track && !calm ? easing::standard(phase(t, transitionStart_, 0, duration(420.0))) : 1.0f;
+	auto depth = [&](float px, bool in) -> Vec2 {
+		if (comp != Composition::Parallax || !track || calm)
+			return {};
+		const float k = px * u * intensity;
+		return in ? Vec2{k * (1.0f - parallaxQ), 0} : Vec2{-k * parallaxQ, 0};
+	};
 	// --- Surfaces ------------------------------------------------------------------
 	if (P) {
 		const size_t a = out.size();
-		emitImage(out, P->surface, wipe || sameGeometry ? 1.0f : 1.0f - easing::inOut(p), {});
+		emitImage(out, P->surface, wipe || sameGeometry ? 1.0f : 1.0f - easing::inOut(p), depth(3, false));
 		cut(a, false);
 	}
 	{
 		const size_t a = out.size();
-		emitImage(out, C.surface, P && !wipe ? elementOpacityIn(kSurface, p) : 1.0f, {});
+		emitImage(out, C.surface, P && !wipe ? elementOpacityIn(kSurface, p) : 1.0f, depth(3, true));
 		cut(a, true);
 	}
 
@@ -405,22 +459,16 @@ void Scene::buildStudioFrame(double t, std::vector<DrawOp> &out)
 	}
 
 	// --- Parts beneath the cover ------------------------------------------------------
-	// Parallax depth: the slab, the cover and the type plane move by different amounts.
-	const float parallaxQ = P && comp == Composition::Parallax && track && !calm ? easing::standard(phase(t, transitionStart_, 0, duration(420.0))) : 1.0f;
-	auto depth = [&](float px, bool in) -> Vec2 {
-		if (comp != Composition::Parallax || !track || calm)
-			return {};
-		const float k = px * u * intensity;
-		return in ? Vec2{k * (1.0f - parallaxQ), 0} : Vec2{-k * parallaxQ, 0};
-	};
 	if (comp == Composition::Parallax) {
+		// Back to front: plate (surface, 3), cast shadow (7), text plane (5) and, later,
+		// the cover (11) and its type (6). Offsets exist only inside the transition.
 		if (P) {
-			emitImage(out, P->parts[1], elementOpacityOut(kTitle, p), depth(6, false));
 			if (!sameAlbum)
-				emitImage(out, P->parts[0], artOut() * dimArt, depth(9, false));
+				emitImage(out, P->parts[0], artOut() * dimArt, depth(7, false));
+			emitImage(out, P->parts[1], elementOpacityOut(kTitle, p), depth(5, false));
 		}
-		emitImage(out, C.parts[1], P ? std::max(elementOpacityIn(kSurface, p), sameGeometry ? 1.0f : 0.0f) : 1.0f, depth(4, true));
-		emitImage(out, C.parts[0], (P && !sameAlbum ? artIn() : 1.0f) * dimArt, depth(9, true));
+		emitImage(out, C.parts[0], (P && !sameAlbum ? artIn() : 1.0f) * dimArt, depth(7, true));
+		emitImage(out, C.parts[1], P ? std::max(elementOpacityIn(kSurface, p), sameGeometry ? 1.0f : 0.0f) : 1.0f, depth(5, true));
 	}
 
 	// Jewel: the disc turns behind the case; on an album change it slides home and out again.
@@ -533,11 +581,13 @@ void Scene::buildStudioFrame(double t, std::vector<DrawOp> &out)
 
 	// Column: one continuous seam between the fields.
 	if (comp == Composition::Column && L.split > 0) {
-		const float w = std::max(1.5f, std::round(2 * u));
+		// Side by side the seam is a quiet hairline; stacked it is the spine's lit edge.
+		const bool side = style_.layout == LayoutMode::CompactHorizontal || style_.layout == LayoutMode::ExpandedHorizontal;
+		const float w = side ? std::max(1.0f, std::round(u)) : std::max(1.5f, std::round(2 * u));
 		const Rect &c = L.card;
 		const float g = track && !calm ? easing::inOut(win(p, 0.15f, 0.6f)) : 1.0f;
 		const float h = c.h * (0.25f + 0.75f * g);
-		rrect({L.split - w * 0.5f, c.cy() - h * 0.5f, w, h}, 0, accent.withAlpha(accent.a * gOpacity_ * 0.95f));
+		rrect({L.split - w * 0.5f, c.cy() - h * 0.5f, w, h}, 0, accent.withAlpha(accent.a * gOpacity_ * (side ? 0.5f : 0.95f)));
 	}
 
 	// Terminal: the status prompt - a block while playing, two bars when paused.
@@ -706,9 +756,9 @@ void Scene::buildStudioFrame(double t, std::vector<DrawOp> &out)
 			const Rect needle{x - nw * 0.5f, lane.y + 4 * u, nw, std::max(4.0f, L.progress.bottom() + 3 * u - lane.y - 4 * u)};
 			Color nc = C.tones[0];
 			nc.a *= po * (timelineKnown_ ? 1.0f : 0.5f);
-			Color glow = nc;
-			glow.a *= 0.5f * (1.0f - 0.6f * dim_);
-			rrect(needle, nw * 0.5f, glow, 5.0f * u);
+			Color glow = C.accent;
+			glow.a = nc.a * 0.75f * (1.0f - 0.6f * dim_);
+			rrect(needle.inset(-nw * 0.5f, 0), nw, glow, 7.0f * u);
 			rrect(needle, nw * 0.5f, nc);
 			break;
 		}
@@ -825,9 +875,10 @@ void Scene::buildStudioFrame(double t, std::vector<DrawOp> &out)
 		const Rect &sc = L.feature;
 		const float mid = sc.cy();
 		const float amp = sc.h * 0.42f * waveLevel_;
-		const float lw = std::max(1.0f, 1.25f * u);
+		const float lw = std::max(1.25f, 1.6f * u);
 		const float gain = std::clamp(style_.meterSensitivity, 0.25f, 4.0f);
-		Color trace = C.tones[0];
+		// A bright phosphor core: the accent lifted toward white.
+		Color trace = C.tones[0].mix(Color{1, 1, 1, C.tones[0].a}, 0.3f);
 		trace.a *= gOpacity_ * (1.0f - 0.35f * dim_);
 		if (amp < 0.25f || !wave_.active) {
 			Color flat = trace;
@@ -839,8 +890,8 @@ void Scene::buildStudioFrame(double t, std::vector<DrawOp> &out)
 			auto y = [&](float v) { return mid - std::clamp(v * gain, -1.0f, 1.0f) * amp; };
 			// A soft glow from merged columns, then the crisp trace.
 			if (style_.glowStrength > 0) {
-				Color g = trace;
-				g.a *= 0.28f * std::clamp(style_.glowStrength, 0.0f, 1.0f);
+				Color g = C.tones[0];
+				g.a *= gOpacity_ * (1.0f - 0.35f * dim_) * 0.42f * std::clamp(style_.glowStrength, 0.0f, 1.0f);
 				for (int c = 0; c < kWaveColumns; c += 4) {
 					float lo = 1, hi = -1;
 					for (int k = c; k < c + 4 && k < kWaveColumns; ++k) {
@@ -848,7 +899,7 @@ void Scene::buildStudioFrame(double t, std::vector<DrawOp> &out)
 						hi = std::max(hi, wave_.hi[k]);
 					}
 					const float y0 = y(hi), y1 = y(lo);
-					rrect({sc.x + 3 * u + c * cw, y0 - lw, cw * 4, std::max(lw, y1 - y0) + lw * 2}, lw, g, 3.0f * u);
+					rrect({sc.x + 3 * u + c * cw, y0 - lw, cw * 4, std::max(lw, y1 - y0) + lw * 2}, lw, g, 5.0f * u);
 				}
 			}
 			float prevLo = wave_.lo[0], prevHi = wave_.hi[0];

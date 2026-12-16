@@ -30,5 +30,8 @@ void finishStudioArt(Image &art, const Style &s, const LayerSet &set, float u);
 void studioLayers(const Style &s, const DisplayContent &c, LayerSet &set, float u);
 // Runs after the generic text, track and time colors are chosen.
 void studioColors(const Style &s, LayerSet &set, Color &title, Color &artist, Color &album);
+// Field labels (Index, Terminal): the word printed for a field, and its ink.
+std::string studioLabelText(const Style &s, Layout::Field f);
+Color studioLabelColor(const Style &s, const LayerSet &set);
 
 } // namespace tonearm
