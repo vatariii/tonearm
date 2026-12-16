@@ -53,43 +53,43 @@ Every row: laid out by `tests/test_studio.cpp` (title and artist present, art in
 |---|---|---|---|---|
 | Capsule | Compact | 520×120 | Pass |  |
 | Capsule | Expanded | 640×212 | Pass |  |
-| Capsule | Square | 380×380 | Pass |  |
+| Capsule | Square | 380×380 | Pass | Open island about 0.92 wide-to-tall (was portrait) |
 | Capsule | Vertical | 320×440 | Pass | Long titles scroll (marquee) in the narrow island |
 | Mosaic | Compact | 520×120 | Pass |  |
 | Mosaic | Expanded | 660×196 | Pass |  |
 | Mosaic | Square | 380×380 | Pass | Art tile keeps the card radius (see Limitations) |
-| Mosaic | Vertical | 320×520 | Pass |  |
+| Mosaic | Vertical | 320×468 | Pass |  |
 | Aura | Compact | 520×124 | Pass |  |
 | Aura | Expanded | 660×204 | Pass |  |
 | Aura | Square | 380×380 | Pass |  |
 | Aura | Vertical | 320×470 | Pass |  |
 | Gallery | Compact | 520×124 | Pass |  |
-| Gallery | Expanded | 660×212 | Pass |  |
+| Gallery | Expanded | 660×228 | Pass |  |
 | Gallery | Square | 380×380 | Pass |  |
 | Gallery | Vertical | 320×450 | Pass |  |
 | Index | Compact | 520×112 | Pass |  |
 | Index | Expanded | 640×188 | Pass |  |
-| Index | Square | 380×380 | Pass | Catalog layout: cover top-left, open field to its right (deliberate, see Limitations) |
-| Index | Vertical | 320×450 | Pass |  |
+| Index | Square | 380×380 | Pass | Cover with elapsed/remaining beside it, the ruled record below; labels 10.5u semibold at 6:1 (final polish) |
+| Index | Vertical | 320×450 | Pass | Two-line title when it fits; larger labels (final polish) |
 | Column | Compact | 520×116 | Pass |  |
 | Column | Expanded | 660×200 | Pass |  |
-| Column | Square | 400×400 | Pass | Cover is a wide cropped window above the seam |
-| Column | Vertical | 320×460 | Pass |  |
+| Column | Square | 400×400 | Pass | Rebuilt (final polish): whole cover centred in a cover-toned band, 16u spine, no dark gap above the title |
+| Column | Vertical | 320×484 | Pass | Spine 13u (was 18u) |
 | Cassette | Compact | 520×128 | Pass |  |
-| Cassette | Expanded | 640×232 | Pass | Times read as a counter on the label |
-| Cassette | Square | 380×380 | Pass |  |
+| Cassette | Expanded | 640×256 | Pass | Times read as a counter on the label |
+| Cassette | Square | 380×380 | Pass | Two-line titles break only at spaces and never ellipsize line one (final polish) |
 | Cassette | Vertical | 320×520 | Pass |  |
-| Jewel | Compact | 520×124 | Pass |  |
+| Jewel | Compact | 520×124 | Pass | Disc shows 4u more |
 | Jewel | Expanded | 660×212 | Pass |  |
 | Jewel | Square | 380×380 | Pass |  |
-| Jewel | Vertical | 320×420 | Pass |  |
+| Jewel | Vertical | 320×420 | Pass | Two-line title |
 | Radio | Compact | 540×124 | Pass |  |
 | Radio | Expanded | 680×212 | Pass |  |
-| Radio | Square | 380×380 | Pass |  |
+| Radio | Square | 380×380 | Pass | Two-line title; dark chamfer outside the lit edge for white scenes |
 | Radio | Vertical | 320×520 | Pass |  |
 | Terminal | Compact | 520×112 | Pass |  |
 | Terminal | Expanded | 660×196 | Pass |  |
-| Terminal | Square | 380×380 | Pass |  |
+| Terminal | Square | 380×380 | Pass | Title first; times at the ends of the cell bar; larger key rows (final polish) |
 | Terminal | Vertical | 320×450 | Pass |  |
 | Broadcast | Compact | 540×112 | Pass |  |
 | Broadcast | Expanded | 680×176 | Pass |  |
@@ -101,32 +101,32 @@ Every row: laid out by `tests/test_studio.cpp` (title and artist present, art in
 | Metro | Vertical | 320×450 | Pass |  |
 | Paper | Compact | 520×124 | Pass |  |
 | Paper | Expanded | 660×212 | Pass |  |
-| Paper | Square | 380×380 | Pass | Accent rule beside the photograph is the printed-column detail |
+| Paper | Square | 380×380 | Pass | Long artists take two lines (final polish) |
 | Paper | Vertical | 320×460 | Pass |  |
-| Kinetic | Compact | 540×120 | Pass | Gaps compress so title, artist block and rail fit |
-| Kinetic | Expanded | 680×204 | Pass |  |
+| Kinetic | Compact | 540×120 | Pass | Gaps compress so title, artist block and rail fit; title tracking −1.5% |
+| Kinetic | Expanded | 680×204 | Pass | Title tracking −1.5% |
 | Kinetic | Square | 380×380 | Pass |  |
 | Kinetic | Vertical | 320×520 | Pass |  |
 | Oscillo | Compact | 540×112 | Pass |  |
-| Oscillo | Expanded | 700×196 | Pass |  |
-| Oscillo | Square | 380×380 | Pass | Long title scrolls beside the cover |
+| Oscillo | Expanded | 700×196 | Pass | Scope 0.32 of the width (was 0.42): more room for the title |
+| Oscillo | Square | 380×380 | Pass | Cover 0.43 of the width, 12u gap; two-line title |
 | Oscillo | Vertical | 320×520 | Pass |  |
-| Duotone | Compact | 520×120 | Pass |  |
+| Duotone | Compact | 520×120 | Pass | Inset 3u progress in the pale field (all four layouts) |
 | Duotone | Expanded | 660×200 | Pass |  |
-| Duotone | Square | 380×380 | Pass | Long title scrolls; cover sits left in the colour field |
-| Duotone | Vertical | 320×520 | Pass |  |
+| Duotone | Square | 380×380 | Pass | Progress inset in the pale field (no seam bar); 1u rim on near-black covers |
+| Duotone | Vertical | 320×450 | Pass |  |
 | Parallax | Compact | 520×128 | Pass |  |
 | Parallax | Expanded | 660×212 | Pass |  |
 | Parallax | Square | 380×380 | Pass |  |
-| Parallax | Vertical | 320×480 | Pass |  |
-| Cutout | Compact | 520×120 | Pass |  |
+| Parallax | Vertical | 320×480 | Pass | Back plate runs 7u further past the cover |
+| Cutout | Compact | 520×120 | Pass | 1.5–3 px dark stroke on all text (final polish) |
 | Cutout | Expanded | 660×200 | Pass |  |
 | Cutout | Square | 380×380 | Pass |  |
 | Cutout | Vertical | 320×500 | Pass |  |
 | Cinema | Compact | 540×124 | Pass |  |
 | Cinema | Expanded | 700×212 | Pass |  |
-| Cinema | Square | 380×380 | Pass | Long title scrolls in the title card |
-| Cinema | Vertical | 320×490 | Pass | Long title scrolls in the title card |
+| Cinema | Square | 380×380 | Pass | Letterbox about 19% taller (1.6:1 frame) |
+| Cinema | Vertical | 320×548 | Pass | Long title scrolls in the title card |
 | Ticket | Compact | 540×124 | Pass |  |
 | Ticket | Expanded | 680×212 | Pass |  |
 | Ticket | Square | 380×380 | Pass |  |
@@ -164,6 +164,13 @@ One coordinated pass over the twenty studio presets after the post-Gemini handof
 | Cinema | Compact/Expanded: a 16:9 letterbox strip. Square: a wide scope frame. Vertical: a matted poster. Credits order (artist above title), soft spill light, two-line titles. Vertical height 490→548. |
 | Ticket | Light, cover-tinted stock; double printed border; punched perforation; real notches; the stub carries the times and bar. The pseudo-barcode is gone. |
 
+## Final surgical polish (Gemini round 2)
+
+Scoped fixes on top of `a2dff5d`. The original ten and the approved five (Mosaic, Gallery, Broadcast, Metro, Ticket) are frozen; the shared changes are opt-in (`Layout::artistWrap`, the Cutout stroke, `darkCoverRim`) or proven not to change them (pixel regression in the evidence ZIP).
+
+- **Two-line split** (`splitTitle`): the first line must fit the box exactly (no 0.5 px tolerance), because DirectWrite ellipsizes anything strictly wider. That tolerance produced "Slow Light Ov… / the Harbour" in Cassette Square. Breaks fall only at spaces; a title with no space (a long word, Japanese) stays one line and scrolls or ellipsizes as before. UTF-8 is never split.
+- **Column Square** rebuilt; **Duotone** progress inset in the pale field (3u, opaque track at ≥3:1 to the field and the fill at ≥3:1 to the track); **Cutout** dark stroke; **Radio** chamfer; Paper/Terminal/Capsule/Oscillo/Cinema/Jewel/Aura/Index/Parallax/Kinetic adjustments as listed in the table above.
+
 ## Design rubric
 
 Each new preset was held to the same five tests during review:
@@ -191,7 +198,7 @@ Each new preset was held to the same five tests during review:
 
 | Check | Result |
 |---|---|
-| Unit tests, llvm-mingw 20261104 (clang, `-Wall -Wextra`) | 187 of 187 pass after the refinement pass (Broadcast's time-contrast check now measures the times against the band they sit on) |
+| Unit tests, llvm-mingw 20261104 (clang, `-Wall -Wextra`) | 190 of 190 pass after the final polish (new: two-line split never ellipsizes line one; Duotone progress 3:1; Paper artist wrap) |
 | Full plugin build against OBS 33.0.1 headers with llvm-mingw (diagnostic, SMTC stubbed) | Compiles and links `tonearm.dll`; only pre-existing warnings in untouched files |
 | CPU renders of all 120 combinations at default size | 20 new sheets + 10 regression sheets + 30-preset overview, reviewed by eye |
 | Motion strips | Track change for all 20 new presets; Capsule open/rest; Cassette, Jewel and Oscillo playing |
@@ -200,7 +207,7 @@ Each new preset was held to the same five tests during review:
 ## Not verified
 
 - **MSVC** (`/W4`, the release compiler) was not run locally; the GitHub Actions Windows job is the first MSVC build of this code.
-- **The plugin was not loaded in OBS.** No GPU-side check of the new presets, no frame-time or GPU-load measurement, no live audio for Oscillo (its tests use synthetic signals).
+- The plugin was loaded only in a separate portable OBS 33.0.1 for focused captures and a short perf A/B; no soak or long-run test. Oscillo with live (non-synthetic) audio was not checked.
 - Linux CI builds `audio-tap.cpp` into its smoke test; the local build was Windows-only.
 - No soak or long-run test, by request.
 
@@ -208,7 +215,7 @@ Each new preset was held to the same five tests during review:
 
 - **Mosaic** art tiles use the card radius rather than a separate art radius (a TODO in `layout_studio.cpp`).
 - Very long titles still end in an ellipsis on the second line, or scroll (the existing marquee) where a second line would cost the album (for example Radio Expanded/Square, Kinetic Expanded, Cinema Expanded).
-- **Cutout** has no surface: its text contrast depends on the scene behind it. The tight dark halo helps on bright and busy scenes but cannot guarantee 4.5:1.
+- **Cutout** has no surface. Since the final polish every text run carries a 1.5–3 px near-black stroke, so glyph edges hold against white and busy scenes; the fill itself (white) still has no contrast against a white scene.
 - README, `docs/media/` previews and the release notes still describe ten presets. They should be regenerated after review, not before.
 
 ## Evidence

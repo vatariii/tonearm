@@ -99,6 +99,9 @@ struct TimeLayers {
 // CPU rasterization of every static layer. Runs on a worker thread.
 std::shared_ptr<LayerSet> rasterizeLayers(const Style &style, const DisplayContent &content, TextEngine &text);
 
+// Splits a too-wide studio title into two lines at a space (see raster.cpp). Exposed for tests.
+bool splitTitle(TextEngine &te, const std::string &str, const FontSpec &font, float w, std::string &a, std::string &b);
+
 // Small per-second raster for the time labels.
 TimeLayers rasterizeTimes(const Style &style, const LayerSet &set, int elapsedSec, int remainingSec, TextEngine &text);
 

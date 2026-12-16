@@ -249,11 +249,12 @@ void layoutCapsule(Layout &L, const Style &s, LayoutContent &c)
 
 	const bool vertical = s.layout == LayoutMode::Vertical;
 	L.titleWrap = true;
-	// Square opens into a portrait panel narrower than the canvas; Vertical uses it all.
+	// Square opens into a near-square panel (about 0.9 wide for its height, distinct from
+	// Vertical's tall one); Vertical uses the whole canvas.
 	const Rect full = C;
 	Rect P = C;
 	if (!vertical) {
-		const float w = R(C.w * 0.76f);
+		const float w = std::min(C.w, R(C.h * 0.92f));
 		P = {R(C.cx() - w * 0.5f), C.y, w, C.h};
 		L.card = P;
 	}
@@ -422,8 +423,9 @@ void layoutAura(Layout &L, const Style &s, LayoutContent &c)
 		group(L, s, c, C.inset(R(24 * u)), TextAlign::Center, 0.5f, R(12 * u), false);
 		return;
 	}
+	L.titleWrap = vertical; // Vertical has the height for a second title line
 	LayoutContent probe = c;
-	fitText(s, probe, u, C.h * 0.34f);
+	fitText(s, probe, u, C.h * (vertical ? 0.4f : 0.34f));
 	const float textH = textBlockHeight(s, probe, u) + rowH(s, c, u, false) + R(46 * u);
 	const float side = std::max(8.0f, std::min(C.w * (vertical ? 0.9f : 0.7f), C.h - textH));
 	setArt(L, square(C.cx() - side * 0.5f, C.y + R(2 * u), side), artR(s, u, side));
@@ -519,9 +521,14 @@ void layoutIndex(Layout &L, const Style &s, LayoutContent &c)
 	L.cardRadius = std::min(R(s.cornerRadius * u), std::min(C.w, C.h) * 0.5f);
 	const float stripeW = std::max(2.0f, R(3 * u));
 	const FontSpec tf = scaled(s.titleFont, u), af = scaled(s.artistFont, u), bf = scaled(s.albumFont, u);
-	const FontSpec lf = labelFont(s, u, true, 9.5f);
+	const bool stackedIdx = s.layout == LayoutMode::Square || s.layout == LayoutMode::Vertical;
+	// Square/Vertical field labels: a step larger and heavier so they hold at 720p.
+	FontSpec lf = labelFont(s, u, true, stackedIdx ? 10.5f : 9.5f);
+	if (stackedIdx)
+		lf.weight = std::max(lf.weight, 600);
 	const bool compact = s.layout == LayoutMode::CompactHorizontal;
 	const bool prog = hasProgress(s, c);
+	L.titleWrap = s.layout == LayoutMode::Vertical; // Vertical has the height for a second title line
 
 	// The ruled record: a title row, then labelled field rows, then the timeline row, each
 	// closed by a hairline. `fill` spreads spare height over the rows so the grid locks to
@@ -531,8 +538,9 @@ void layoutIndex(Layout &L, const Style &s, LayoutContent &c)
 		const float labelW = labels ? R(66 * u) : 0.0f;
 		const float tPad = R((compact ? 6 : 10) * u), fPad = R((compact ? 5 : 8) * u);
 		const float ph = timeRow ? rowH(s, c, u, true) : (prog ? std::max(1.0f, R(s.progressHeight * u)) : 0.0f);
+		const float tl = titleBlockHeight(tf, c.titleLines);
 		auto rows = [&]() {
-			float h = lineHeightFor(tf) + tPad;
+			float h = tl + tPad;
 			if (c.hasArtist)
 				h += lineHeightFor(af) + fPad;
 			if (s.showAlbum && c.hasAlbum)
@@ -552,8 +560,10 @@ void layoutIndex(Layout &L, const Style &s, LayoutContent &c)
 		float y = a.y + (total >= a.h ? 0.0f : R((a.h - total) * v));
 		const float top = y;
 		// Title row: the headline spans the label column too.
-		float rh = lineHeightFor(tf) + tPad + extra;
-		L.title = box(x0, R(y + (rh - lineHeightFor(tf)) * 0.5f), x1 - x0, tf);
+		float rh = tl + tPad + extra;
+		L.title = box(x0, R(y + (rh - tl) * 0.5f), x1 - x0, tf);
+		L.title.lines = c.titleLines;
+		L.title.rect.h = tl;
 		y += rh;
 		float textBottom = y;
 		auto field = [&](TextBox &value, Layout::Field f, const FontSpec &font) {
@@ -650,7 +660,7 @@ void layoutIndex(Layout &L, const Style &s, LayoutContent &c)
 	// Vertical (and Square without a cover): the cover over the ruled record.
 	float y = in.y;
 	if (art) {
-		const float need = lineHeightFor(tf) + R(10 * u) + lineHeightFor(af) + R(8 * u) + lineHeightFor(bf) + R(8 * u) +
+		const float need = titleBlockHeight(tf, c.titleLines) + R(10 * u) + lineHeightFor(af) + R(8 * u) + lineHeightFor(bf) + R(8 * u) +
 				   (prog ? rowH(s, c, u, true) + R(8 * u) : 0.0f);
 		const float side = std::max(8.0f, std::min(in.w, in.h - need - R(16 * u)));
 		setArt(L, square(in.x, in.y, side), artR(s, u, side));
@@ -670,26 +680,31 @@ void layoutColumn(Layout &L, const Style &s, LayoutContent &c)
 	L.cardRadius = std::min(R(s.cornerRadius * u), std::min(C.w, C.h) * 0.5f);
 	L.splitVertical = true;
 	if (s.layout == LayoutMode::Vertical || s.layout == LayoutMode::Square) {
-		// A slim colour spine runs the full height. Square: the whole cover, with its own
-		// light extending it across the field. Vertical: the cover the field's full width.
-		// The type sits directly under it, two lines when the title needs them.
+		// A slim colour spine runs the full height. Square: the whole cover, centred in a
+		// top band that its own muted light fills edge to edge. Vertical: the cover the
+		// field's full width. The type sits directly under it, two lines when needed.
 		L.titleWrap = true;
 		const bool vertical = s.layout == LayoutMode::Vertical;
-		const float spine = R(18 * u);
+		const float spine = R((vertical ? 13 : 16) * u);
 		L.split = C.x + spine;
 		const float fieldW = C.right() - L.split;
 		const float x = L.split + R(18 * u);
-		const float gap = R(16 * u);
+		const float gap = R((vertical ? 12 : 16) * u);
 		const float ph = rowH(s, c, u, false);
 		LayoutContent probe = c;
 		fitText(s, probe, u, C.h * 0.36f);
 		const float textH = textBlockHeight(s, probe, u) + (ph > 0 ? ph + R(12 * u) : 0) + gap + R(18 * u);
 		float y = C.y + R(18 * u);
 		if (art) {
-			const float side = std::max(8.0f, std::min(vertical ? fieldW : R(C.h * 0.58f), C.h - textH));
-			setArt(L, square(L.split, C.y, side), 0);
-			if (!vertical)
-				L.feature = {L.split, C.y, fieldW, side}; // the cover's light extended across the field
+			const float side = std::max(8.0f, std::min(vertical ? fieldW : R(C.h * 0.6f), C.h - textH - (vertical ? 0 : R(10 * u))));
+			if (vertical) {
+				setArt(L, square(L.split, C.y, side), 0);
+			} else {
+				// The band is the cover's own light, so the flanks carry its colour, not a void.
+				const float band = side + R(20 * u);
+				setArt(L, square(R(L.split + (fieldW - side) * 0.5f), C.y + R(10 * u), side), 0);
+				L.feature = {L.split, C.y, fieldW, band};
+			}
 			y = L.art.bottom() + gap;
 		}
 		group(L, s, c, {x, y, C.right() - R(18 * u) - x, C.bottom() - R(18 * u) - y}, TextAlign::Left, art ? 0.0f : 0.5f, R(12 * u), false);
@@ -841,8 +856,11 @@ void layoutCassette(Layout &L, const Style &s, LayoutContent &c)
 	} else {
 		float x = face.x + p;
 		if (art) {
-			setArt(L, square(face.x + p, face.y + p, face.h - 2 * p), artR(s, u, face.h));
-			x = L.art.right() + R(14 * u);
+			// The cover leaves the J-card's text column room for common titles on two
+			// lines and a full artist name.
+			const float side = std::min(face.h - 2 * p, R(face.w * 0.4f));
+			setArt(L, square(face.x + p, R(face.cy() - side * 0.5f), side), artR(s, u, side));
+			x = L.art.right() + R(12 * u);
 		}
 		textOnly(L, s, c, {x, face.y + p, face.right() - p - x, face.h - 2 * p}, TextAlign::Left, 0.5f);
 	}
@@ -886,16 +904,19 @@ void layoutJewel(Layout &L, const Style &s, LayoutContent &c)
 		float x = C.x + R(20 * u);
 		if (art) {
 			jewelCase(L, s, C.x + p, C.y + p, C.h - 2 * p, false);
+			if (compact)
+				L.feature.x += R(4 * u); // the disc shows a little more at this size
 			x = L.feature.right() + R((compact ? 14 : 22) * u);
 		}
 		group(L, s, c, {x, C.y + p, C.right() - R(20 * u) - x, C.h - 2 * p}, TextAlign::Left, 0.5f, R((compact ? 8 : 12) * u), compact);
 		return;
 	}
 	const bool vertical = s.layout == LayoutMode::Vertical;
+	L.titleWrap = vertical; // Vertical has the height for a second title line
 	const float p = R(20 * u);
 	const Rect in = C.inset(p);
 	LayoutContent probe = c;
-	fitText(s, probe, u, in.h * 0.3f);
+	fitText(s, probe, u, in.h * (vertical ? 0.38f : 0.3f));
 	const float textH = textBlockHeight(s, probe, u) + rowH(s, c, u, false) + R(22 * u);
 	float y = in.y;
 	if (art) {
@@ -945,8 +966,9 @@ void layoutRadio(Layout &L, const Style &s, LayoutContent &c)
 		if (stack) {
 			float y = d.y + ip;
 			if (art) {
+				// Room for a two-line title as well as the artist and album.
 				LayoutContent probe = c;
-				fitText(s, probe, u, d.h * 0.32f);
+				fitText(s, probe, u, d.h * 0.42f);
 				const float side = std::max(8.0f, std::min(d.w - 2 * ip, d.h - 2 * ip - textBlockHeight(s, probe, u) - R(12 * u)));
 				setArt(L, square(d.cx() - side * 0.5f, y, side), artR(s, u, side));
 				y = L.art.bottom() + R(12 * u);
@@ -1089,66 +1111,46 @@ void layoutTerminal(Layout &L, const Style &s, LayoutContent &c)
 	const float p = R(18 * u);
 	const Rect in = C.inset(p);
 	if (!vertical && art) {
-		// Square: the viewport and a key column beside it - artist and album at its head,
-		// elapsed and remaining at its foot (key over value) - then the prompt line and the
-		// cell meter across the full width.
-		Style bare = cell;
-		bare.times = TimeDisplay::Hidden;
-		const float ph = rowH(bare, c, u, true);
-		const float below = titleBlockHeight(tf, c.titleLines) + (ph > 0 ? R(10 * u) + ph : 0.0f);
-		const float side = std::max(8.0f, std::min(R(in.w * 0.52f), in.h - below - R(16 * u)));
-		viewport(in.x, R(in.y + std::max(0.0f, in.h - side - R(16 * u) - below) * 0.5f), side);
-		const float cx = L.feature2.right() + R(16 * u), cw = in.right() - cx;
-		float y = L.feature2.y + R(2 * u);
-		// The key column is narrow: the artist keeps its weight but takes the album's size,
-		// so typical names fit the monospace cells.
-		FontSpec keyArtist = af;
-		keyArtist.sizePx = std::min(af.sizePx, bf.sizePx);
-		// The gaps between the column's entries shrink (to 3u) when the viewport is short, so
-		// the credits never touch the times hung from its foot.
-		const FontSpec tmk = scaled(s.timeFont, u);
-		const int nTimes = showTimes(s, c) ? (s.times == TimeDisplay::Both ? 2 : 1) : 0;
-		const float stackH = (c.hasArtist ? lineHeightFor(kf) + lineHeightFor(keyArtist) : 0.0f) +
-				     (s.showAlbum && c.hasAlbum ? lineHeightFor(kf) + lineHeightFor(bf) : 0.0f) +
-				     nTimes * (lineHeightFor(kf) + lineHeightFor(tmk));
-		const float kgap = std::clamp((L.feature2.h - R(4 * u) - stackH) / 3.0f, R(3 * u), R(10 * u));
-		auto stacked = [&](TextBox &value, Layout::Field f, const FontSpec &font) {
-			label(L, f, cx, y, cw, kf);
-			y += lineHeightFor(kf);
-			value = box(cx, y, cw, font);
-			y += lineHeightFor(font) + kgap;
-		};
-		if (c.hasArtist)
-			stacked(L.artist, Layout::Field::Artist, keyArtist);
-		if (s.showAlbum && c.hasAlbum)
-			stacked(L.album, Layout::Field::Album, bf);
-		if (showTimes(s, c)) {
-			const FontSpec tm = scaled(s.timeFont, u);
-			const bool el = s.times != TimeDisplay::Remaining, re = s.times != TimeDisplay::Elapsed;
-			float ty = L.feature2.bottom() - R(2 * u) - (lineHeightFor(kf) + lineHeightFor(tm)) * ((el ? 1 : 0) + (re ? 1 : 0)) -
-				   (el && re ? std::min(R(8 * u), kgap) : 0.0f);
-			if (el) {
-				label(L, Layout::Field::Elapsed, cx, ty, cw, kf);
-				timeAt(L, true, cx, ty + lineHeightFor(kf), cw, tm, TextAlign::Left);
-				ty += lineHeightFor(kf) + lineHeightFor(tm) + std::min(R(8 * u), kgap);
+		// Square, title first: the prompt line (two lines when it needs them) across the
+		// top; the viewport with the artist and album rows beside it, set large enough to
+		// read at 720p; the cell meter across the foot with elapsed and remaining at its ends.
+		const float ph = rowH(cell, c, u, true);
+		const float th = titleBlockHeight(tf, c.titleLines);
+		const float gapT = R(12 * u), gapM = R(14 * u);
+		const float side = std::max(8.0f, std::min(R(in.w * 0.5f), in.h - th - gapT - (ph > 0 ? gapM + ph : 0.0f)));
+		const float used = th + gapT + side + (ph > 0 ? gapM + ph : 0.0f);
+		float y = in.y + R(std::max(0.0f, in.h - used) * 0.5f);
+		const float top = y;
+		L.title = box(in.x + prompt, y, in.w - prompt, tf);
+		L.title.lines = c.titleLines;
+		L.title.rect.h = th;
+		const float gh = R(lineHeightFor(tf) * 0.56f);
+		L.feature = {in.x, R(y + (lineHeightFor(tf) - gh) * 0.5f), R(tf.sizePx * 0.5f), gh};
+		y += th + gapT;
+		viewport(in.x, y, side);
+		const float cx = L.feature2.right() + R(14 * u), cw = in.right() - cx;
+		float ky = L.feature2.y + R(4 * u);
+		L.artistWrap = true; // a long name takes two rows in the column, not a marquee
+		if (c.hasArtist) {
+			label(L, Layout::Field::Artist, cx, ky, cw, kf);
+			ky += lineHeightFor(kf) + R(2 * u);
+			L.artist = box(cx, ky, cw, af);
+			if (c.artistLines > 1) {
+				L.artist.lines = 2;
+				L.artist.rect.h = titleBlockHeight(af, 2);
 			}
-			if (re) {
-				label(L, Layout::Field::Remaining, cx, ty, cw, kf);
-				timeAt(L, false, cx, ty + lineHeightFor(kf), cw, tm, TextAlign::Left);
-			}
-			L.elapsed.visible = el;
-			L.remaining.visible = re;
+			ky += L.artist.rect.h + R(12 * u);
 		}
-		LayoutContent keep = c;
-		c.hasArtist = false;
-		c.hasAlbum = false;
-		const TextBox e0 = L.elapsed, r0 = L.remaining;
-		lines({in.x, L.feature2.bottom() + R(16 * u), in.w, in.bottom() - L.feature2.bottom() - R(16 * u)}, false, false, 0.0f, bare);
-		L.elapsed = e0;
-		L.remaining = r0;
-		c.hasArtist = keep.hasArtist;
-		c.hasAlbum = keep.hasAlbum;
-		L.textColumn = {in.x, L.feature2.y, in.w, in.h};
+		if (s.showAlbum && c.hasAlbum && ky + lineHeightFor(kf) + R(2 * u) + lineHeightFor(bf) <= L.feature2.bottom() + 0.5f) {
+			label(L, Layout::Field::Album, cx, ky, cw, kf);
+			ky += lineHeightFor(kf) + R(2 * u);
+			L.album = box(cx, ky, cw, bf);
+		}
+		if (ph > 0) {
+			progressRow(L, cell, c, in.x, L.feature2.bottom() + gapM + ph, in.w, true);
+			terminalCells(L, u);
+		}
+		L.textColumn = {in.x, top, in.w, used};
 		return;
 	}
 	float y = in.y;
@@ -1425,9 +1427,14 @@ void layoutPaper(Layout &L, const Style &s, LayoutContent &c)
 		rule(L, cx, L.art.y, cw);
 		float y = L.art.y + R(8 * u);
 		const FontSpec af = scaled(s.artistFont, u), bf = scaled(s.albumFont, u);
+		L.artistWrap = true; // a long band name takes two lines in the column, not a marquee
 		if (c.hasArtist) {
 			L.artist = box(cx, y, cw, af);
-			y += lineHeightFor(af) + R(6 * u);
+			if (c.artistLines > 1) {
+				L.artist.lines = 2;
+				L.artist.rect.h = titleBlockHeight(af, 2);
+			}
+			y += L.artist.rect.h + R(6 * u);
 		}
 		if (s.showAlbum && c.hasAlbum)
 			L.album = box(cx, y, cw, bf);
@@ -1475,7 +1482,11 @@ void layoutKinetic(Layout &L, const Style &s, LayoutContent &c)
 	L.cardRadius = std::min(R(s.cornerRadius * u), std::min(C.w, C.h) * 0.5f);
 	const bool compact = s.layout == LayoutMode::CompactHorizontal;
 	L.titleWrap = !compact;
-	const FontSpec tf = scaled(s.titleFont, u), af = scaled(s.artistFont, u);
+	FontSpec tf = scaled(s.titleFont, u);
+	const FontSpec af = scaled(s.artistFont, u);
+	// Compact/Expanded set the headline on one long line: tighten it optically (-1.5%).
+	if (s.layout == LayoutMode::CompactHorizontal || s.layout == LayoutMode::ExpandedHorizontal)
+		tf.trackingEm -= 0.015f;
 	const float bp = R((compact ? 3 : 6) * u); // chip padding around the artist
 	auto type = [&](const Style &st, const Rect &a, float v) {
 		// Title, then the artist on its chip, then album/timeline in a quiet row.
@@ -1603,9 +1614,12 @@ void layoutOscillo(Layout &L, const Style &s, LayoutContent &c)
 			setArt(L, square(C.x + p, C.y + p, C.h - 2 * p), artR(s, u, C.h));
 			x = L.art.right() + R(16 * u);
 		}
-		const float sw = R(C.w * (compact ? 0.3f : 0.42f));
+		// Expanded gives the title about 45 px more than the scope used to leave it, so
+		// common 24-28 character titles fit; the scope keeps about a third of the card.
+		const float sw = R(C.w * (compact ? 0.3f : 0.32f));
 		L.feature = {C.right() - p - sw, C.y + p, sw, C.h - 2 * p};
-		group(L, s, c, {x, C.y + p, L.feature.x - R(16 * u) - x, C.h - 2 * p}, TextAlign::Left, 0.5f, R((compact ? 8 : 12) * u), true);
+		const float gut = R((compact ? 16 : 14) * u);
+		group(L, s, c, {x, C.y + p, L.feature.x - gut - x, C.h - 2 * p}, TextAlign::Left, 0.5f, R((compact ? 8 : 12) * u), true);
 		return;
 	}
 	const bool vertical = s.layout == LayoutMode::Vertical;
@@ -1631,8 +1645,10 @@ void layoutOscillo(Layout &L, const Style &s, LayoutContent &c)
 		const float topH = in.h - bottomH - R(16 * u);
 		float x = in.x;
 		if (art) {
-			setArt(L, square(in.x, in.y, std::min(topH, in.w * 0.48f)), artR(s, u, topH));
-			x = L.art.right() + R(16 * u);
+			// A slightly smaller cover and a tighter gap leave the title column about 20 px
+			// more, so common titles fit their two lines.
+			setArt(L, square(in.x, in.y, std::min(topH, R(in.w * 0.43f))), artR(s, u, topH));
+			x = L.art.right() + R(12 * u);
 		}
 		// Square: the type hangs from the cover's top edge; the scope spans the foot.
 		textOnly(L, s, c, {x, in.y, in.right() - x, topH}, TextAlign::Left, art ? 0.0f : 0.5f);
@@ -1651,31 +1667,36 @@ void layoutDuotone(Layout &L, const Style &s, LayoutContent &c)
 	const Rect C = L.card;
 	const bool art = s.showArtwork && c.hasArtwork;
 	L.cardRadius = std::min(R(s.cornerRadius * u), std::min(C.w, C.h) * 0.5f);
-	const float ph = hasProgress(s, c) ? std::max(2.0f, R(s.progressHeight * u)) : 0.0f;
+	// The progress is an inset instrument in the light field, at least 3 px tall, with an
+	// ink fill on a darker-than-paper track (raster_studio.cpp checks both against field B).
+	const float ph = hasProgress(s, c) ? std::max(3.0f, R(std::max(3.0f, s.progressHeight) * u)) : 0.0f;
+	auto bar = [&](float x, float y, float w) {
+		L.progressVisible = true;
+		L.progressRadius = ph * 0.5f;
+		L.progress = {x, y, w, ph};
+	};
 	if (s.layout == LayoutMode::CompactHorizontal || s.layout == LayoutMode::ExpandedHorizontal) {
 		const bool compact = s.layout == LayoutMode::CompactHorizontal;
 		const float p = R((compact ? 10 : 18) * u);
 		const float fieldW = art ? R(C.h + (compact ? 22 : 56) * u) : R(C.w * 0.12f);
 		L.split = C.x + fieldW;
 		L.splitVertical = true;
-		if (art)
+		if (art) {
 			setArt(L, square(C.x + p, C.y + p, C.h - 2 * p), 0);
+		}
 		const float x = L.split + R((compact ? 16 : 26) * u);
 		const float tw = C.right() - R(20 * u) - x;
 		const float th = compact ? 0.0f : timeH(s, c, u);
-		textOnly(L, s, c, {x, C.y + p, tw, C.h - 2 * p - ph - (th > 0 ? th + R(8 * u) : 0)}, TextAlign::Left, 0.5f);
+		const float gap = ph > 0 ? ph + R((compact ? 7 : 9) * u) : 0;
+		textOnly(L, s, c, {x, C.y + p, tw, C.h - 2 * p - gap - (th > 0 ? th + R(6 * u) : 0)}, TextAlign::Left, 0.5f);
 		if (th > 0)
-			timesRow(L, s, c, x, R(C.bottom() - ph - R(10 * u) - th), tw);
-		// The progress is the reversed-colour edge along the foot of the type field.
-		if (ph > 0) {
-			L.progressVisible = true;
-			L.progressRadius = 0;
-			L.progress = {L.split, C.bottom() - ph, C.right() - L.split, ph};
-		}
+			timesRow(L, s, c, x, R(C.bottom() - p - th), tw);
+		if (ph > 0)
+			bar(x, R(C.bottom() - p - (th > 0 ? th + R(6 * u) : 0) - ph), tw);
 		return;
 	}
-	// Square / Vertical: the cover centred in field A; the progress runs along the seam,
-	// inside field B; the type below it, the title on two lines when it needs them.
+	// Square / Vertical: the cover centred in field A; the type below it in field B, the
+	// title on two lines when it needs them; the progress inset above the times.
 	const bool vertical = s.layout == LayoutMode::Vertical;
 	L.splitVertical = false;
 	L.titleWrap = true;
@@ -1684,23 +1705,23 @@ void layoutDuotone(Layout &L, const Style &s, LayoutContent &c)
 	fitText(s, probe, u, C.h * 0.3f);
 	const float th = timeH(s, c, u);
 	const float p = R((vertical ? 20 : 16) * u);
-	const float textH = textBlockHeight(s, probe, u) + (titleBlockHeight(tf, 2) - lineHeightFor(tf)) + th + ph + R(36 * u);
+	const float barH = ph > 0 ? ph + R(8 * u) : 0;
+	const float textH = textBlockHeight(s, probe, u) + (titleBlockHeight(tf, 2) - lineHeightFor(tf)) + th + barH + R(36 * u);
 	float fieldH = art ? std::max(R(C.h * 0.42f), std::min(C.h - textH, R(C.w * (vertical ? 1.0f : 0.8f)))) : R(C.h * 0.22f);
 	L.split = C.y + fieldH;
 	if (art) {
 		const float side = std::max(8.0f, std::min(C.w - 2 * p, fieldH - 2 * p));
 		setArt(L, square(C.cx() - side * 0.5f, C.y + R((fieldH - side) * 0.5f), side), 0);
 	}
-	const float top = L.split + ph + R(14 * u);
+	const float top = L.split + R(14 * u);
 	const Rect a{C.x + p, top, C.w - 2 * p, C.bottom() - top - R(14 * u)};
-	textOnly(L, s, c, {a.x, a.y, a.w, a.h - (th > 0 ? th + R(6 * u) : 0)}, TextAlign::Left, 0.0f);
+	const float timesY = R(a.bottom() - th);
+	const float barY = R((th > 0 ? timesY - R(6 * u) : a.bottom()) - ph);
+	textOnly(L, s, c, {a.x, a.y, a.w, barY - R(8 * u) - a.y}, TextAlign::Left, 0.0f);
 	if (th > 0)
-		timesRow(L, s, c, a.x, R(a.bottom() - th), a.w);
-	if (ph > 0) {
-		L.progressVisible = true;
-		L.progressRadius = 0;
-		L.progress = {C.x, L.split, C.w, ph};
-	}
+		timesRow(L, s, c, a.x, timesY, a.w);
+	if (ph > 0)
+		bar(a.x, barY, a.w);
 }
 
 // ---------------------------------------------------------------------------
@@ -1759,7 +1780,8 @@ void layoutParallax(Layout &L, const Style &s, LayoutContent &c)
 	const float side = std::max(8.0f, std::min(C.w * (vertical ? 0.86f : 0.64f), C.h - planeH - R(24 * u)));
 	setArt(L, square(C.x, C.y, side), artR(s, u, side));
 	const float px = C.x + R(side * (vertical ? 0.14f : 0.2f)), py = C.y + R(side * 0.22f);
-	plate({px, py, C.right() - R(10 * u) - px, C.bottom() - py});
+	// Vertical runs the plate 7u further past the cover so its offset reads as a separate plane.
+	plate({px, py, C.right() - R((vertical ? 3 : 10) * u) - px, C.bottom() - py});
 	const float planeX = C.x + R(side * (vertical ? 0.05f : 0.08f));
 	const float planeY = L.art.bottom() + R(14 * u);
 	const Rect plane{planeX, planeY, C.right() - planeX, std::max(8.0f, C.bottom() - R(8 * u) - planeY)};
@@ -1871,7 +1893,8 @@ void layoutCinema(Layout &L, const Style &s, LayoutContent &c)
 			setArt(L, square(L.feature.cx() - side * 0.5f, L.feature.y + R((fh - side) * 0.42f), side), 0);
 		} else {
 			// Square: a wide scope frame over a deep lower title area.
-			frame({C.x + p, C.y + p, fw, std::max(8.0f, std::min(C.h - textH - p, R(fw / 1.9f)))});
+			// About 1.6:1 (was 1.9:1): a taller window, so the whole cover reads at stream scale.
+			frame({C.x + p, C.y + p, fw, std::max(8.0f, std::min(C.h - textH - p, R(fw / 1.6f)))});
 		}
 		y = L.feature.bottom() + R(18 * u);
 	}

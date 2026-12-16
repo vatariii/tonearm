@@ -6,6 +6,8 @@
 #include "rig.hpp"
 
 #include "core/layout.hpp"
+#include "core/raster.hpp"
+#include "support.hpp"
 #include "core/waveform.hpp"
 
 #include <cmath>
@@ -309,4 +311,39 @@ TEST("every preset's surface flag matches what the OBS settings derive from its 
 			const Style s = makePreset(p.id, m);
 			CHECK_MSG(s.showSurface == (s.surfaceOpacity > 0.001f), std::string(p.id));
 		}
+}
+
+TEST("two-line titles: the first line is never ellipsized, breaks fall at spaces, unbreakable titles stay whole")
+{
+	// The renderer ellipsizes a line exactly when it measures wider than its box; the split
+	// must use the same rule, or a first line a fraction too wide comes out as "Slow Light Ov…".
+	TextEngine &te = testsupport::text();
+	const std::string fixtures[] = {"Slow Light Over the Harbour", "Everything I Never Said on the Last Train Home",
+					"Everything I Never Said on the Last Train Home (Extended Version)",
+					"Paper Lanterns in the Rain", "Über die Brücke — Nachtfahrt", "Tokyo 夜明け Session Two"};
+	const char *presets[] = {"cassette", "paper", "terminal", "radio", "jewel", "aura", "oscillo", "duotone"};
+	int splits = 0;
+	for (const char *id : presets) {
+		const FontSpec f = makePreset(id, LayoutMode::Square).titleFont;
+		for (const std::string &t : fixtures) {
+			const float natural = te.measure(t, f).width;
+			for (float w = natural * 0.3f; w < natural; w += 0.37f) {
+				std::string a, b;
+				if (!splitTitle(te, t, f, w, a, b))
+					continue;
+				++splits;
+				const TextRun r1 = te.render(a, f, Color{1, 1, 1, 1}, w, true, 0);
+				CHECK_MSG(!r1.truncated, std::string(id) + ": \"" + a + "\" at " + std::to_string(w));
+				CHECK_MSG(a + " " + b == t, t);
+				CHECK(!a.empty() && a.back() != ' ' && !b.empty() && b.front() != ' ');
+			}
+		}
+	}
+	CHECK(splits > 1000);
+	// No space: one long word, or Japanese written without spaces. No split; the layout keeps
+	// one line and the marquee, and the UTF-8 is never cut.
+	const FontSpec f = makePreset("cassette", LayoutMode::Square).titleFont;
+	std::string a, b;
+	CHECK(!splitTitle(te, "Supercalifragilisticexpialidociousness", f, 60.0f, a, b));
+	CHECK(!splitTitle(te, "夜明けの港に降る静かな光と遠い汽笛の記憶", f, 60.0f, a, b));
 }

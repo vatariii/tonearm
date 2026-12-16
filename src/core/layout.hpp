@@ -29,6 +29,7 @@ struct LayoutContent {
 	bool hasArtist = true;
 	bool hasSource = true;      // cleared by the layout when the player name does not fit
 	int titleLines = 1;         // 2: the layout sets the title on two lines (studio layouts with titleWrap)
+	int artistLines = 1;        // 2: the artist on two lines (studio layouts with artistWrap)
 };
 
 struct Layout {
@@ -129,6 +130,8 @@ struct Layout {
 	// Studio layouts that can set a long title on two lines (the rasterizer measures the
 	// title and lays out again with LayoutContent::titleLines = 2 when it is too wide).
 	bool titleWrap = false;
+	// Same for the artist (Paper Square's credits column); the raster checks the album stays.
+	bool artistWrap = false;
 	// Real field labels printed beside the metadata (Index, Terminal): which field each names.
 	enum class Field { Artist, Album, Elapsed, Remaining, Title };
 	struct Label {

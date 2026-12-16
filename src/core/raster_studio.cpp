@@ -298,11 +298,12 @@ void columnCard(Image &card, const Style &s, const DisplayContent &c, const Laye
 		const Color spine = lch(0.42f, std::min(a.C, 0.11f), a.h);
 		vertical(card, col, 0, shade(spine, 0.03f), shade(spine, -0.04f));
 		if (!L.feature.empty() && L.artVisible) {
-			// The band: the cover's own two tones, top to foot, dimming away from it.
+			// The band: the cover's own light, blurred and held back so the cover leads,
+			// settling into the field at its foot so the type sits on calm ground.
 			const Rect band = localRect(L.feature, L.card);
-			const Oklch d = lchOf(set.palette.dominant), dp = lchOf(set.palette.deep);
-			vertical(card, band, 0, lch(std::clamp(d.L * 0.7f, 0.22f, 0.42f), std::min(d.C, 0.09f), d.h), lch(std::clamp(dp.L, 0.1f, 0.2f), std::min(dp.C, 0.06f), dp.h));
-			fillRoundRect(card, band, 0, Paint::linear({band.x, 0}, {band.right(), 0}, {{0, Color{0, 0, 0, 0.0f}}, {1, Color{0, 0, 0, 0.35f}}}));
+			bleed(card, c, set.palette, band, 0.62f, 0.5f);
+			fillRoundRect(card, band, 0, Paint::linear({band.x, 0}, {band.right(), 0}, {{0, Color{0, 0, 0, 0.16f}}, {0.5f, Color{0, 0, 0, 0.0f}}, {1, Color{0, 0, 0, 0.16f}}}));
+			fillRoundRect(card, band, 0, Paint::linear({0, band.y}, {0, band.bottom()}, {{0.6f, field.withAlpha(0.0f)}, {1, field}}));
 		}
 		return;
 	}
@@ -855,6 +856,13 @@ void strokeStudioCard(Image &card, const Style &s, const LayerSet &set, float u)
 		return;
 	}
 	const Rect r{0, 0, static_cast<float>(card.width()), static_cast<float>(card.height())};
+	if (s.composition == Composition::Radio) {
+		// The silver chassis: a dark outer chamfer so it keeps its edge on a white scene,
+		// and the lit edge just inside it.
+		strokeRoundRect(card, r, L.cardRadius, lw, Paint::solid(Color{0.05f, 0.05f, 0.06f, 0.5f}));
+		strokeRoundRect(card, r.inset(lw), std::max(0.0f, L.cardRadius - lw), lw, edge(r));
+		return;
+	}
 	strokeRoundRect(card, r, L.cardRadius, lw, edge(r));
 	if (!L.notches.empty()) {
 		// The notches would otherwise cut the hairline into stubs; trim it with them.
@@ -863,6 +871,43 @@ void strokeStudioCard(Image &card, const Style &s, const LayerSet &set, float u)
 			circle(holes, n.x - L.card.x, n.y - L.card.y, L.notchRadius, Paint::solid(Color{1, 1, 1, 1}));
 		applyMask(card, holes, true);
 	}
+}
+
+// Mean relative luminance of a cover's outer two-pixel ring (once per track, not per frame).
+float edgeLuminance(const Image &art)
+{
+	const int W = art.width(), H = art.height();
+	if (W < 6 || H < 6)
+		return 1.0f;
+	double sum = 0;
+	int n = 0;
+	auto add = [&](int x, int y) {
+		const uint8_t *p = art.row(y) + x * 4;
+		if (p[3] < 8)
+			return;
+		const float a = p[3] / 255.0f;
+		sum += relativeLuminance(Color{p[2] / 255.0f / a, p[1] / 255.0f / a, p[0] / 255.0f / a, 1});
+		++n;
+	};
+	for (int x = 0; x < W; x += 2)
+		for (int k = 0; k < 2; ++k) {
+			add(x, k);
+			add(x, H - 1 - k);
+		}
+	for (int y = 2; y < H - 2; y += 2)
+		for (int k = 0; k < 2; ++k) {
+			add(k, y);
+			add(W - 1 - k, y);
+		}
+	return n ? static_cast<float>(sum / n) : 1.0f;
+}
+
+// A near-black cover on a dark ground loses its silhouette: a faint light rim, only then.
+void darkCoverRim(Image &art, float r, float u, float alpha)
+{
+	const float w = static_cast<float>(art.width()), h = static_cast<float>(art.height());
+	if (edgeLuminance(art) < 0.03f)
+		strokeRoundRect(art, {0, 0, w, h}, r, std::max(1.0f, u), Paint::solid(Color{1, 1, 1, alpha}));
 }
 
 void finishStudioArt(Image &art, const Style &s, const LayerSet &set, float u)
@@ -875,11 +920,14 @@ void finishStudioArt(Image &art, const Style &s, const LayerSet &set, float u)
 		fillRoundRect(art, {0, 0, w, h}, r, Paint::linear({0, 0}, {w * 0.75f, h * 0.75f},
 			{{0, Color{1, 1, 1, 0.16f}}, {0.38f, Color{1, 1, 1, 0.04f}}, {0.4f, Color{1, 1, 1, 0.0f}}, {1, Color{1, 1, 1, 0.03f}}}));
 		strokeRoundRect(art, {0, 0, w, h}, r, std::max(1.0f, 0.75f * u), Paint::linear({0, 0}, {0, h}, {{0, Color{1, 1, 1, 0.3f}}, {1, Color{1, 1, 1, 0.08f}}}));
+		darkCoverRim(art, r, u, 0.16f);
+		break;
+	case Composition::Duotone:
+		darkCoverRim(art, r, u, 0.2f);
 		break;
 	case Composition::Gallery:
 	case Composition::Paper:
 	case Composition::Cinema:
-	case Composition::Duotone:
 		break;
 	case Composition::Metro:
 		strokeRoundRect(art, {0, 0, w, h}, r, std::max(1.0f, 0.75f * u), Paint::solid(Color{0, 0, 0, 0.10f}));
@@ -890,6 +938,8 @@ void finishStudioArt(Image &art, const Style &s, const LayerSet &set, float u)
 	default:
 		strokeRoundRect(art, {0, 0, w, h}, r, std::max(1.0f, 0.75f * u),
 				Paint::linear({0, 0}, {0, h}, {{0, Color{1, 1, 1, 0.16f}}, {1, Color{1, 1, 1, 0.05f}}}));
+		if (s.composition == Composition::Parallax)
+			darkCoverRim(art, r, u, 0.16f);
 		break;
 	}
 }
@@ -1079,7 +1129,10 @@ Color studioLabelColor(const Style &s, const LayerSet &set)
 {
 	if (s.composition == Composition::Terminal)
 		return set.accent.withAlpha(0.64f);
-	// Index: a quiet neutral that still holds 4.5:1 on the graphite.
+	// Index: a quiet neutral; Square/Vertical labels are a step brighter (6:1 on the graphite)
+	// so the small caps hold at 720p.
+	if (s.layout == LayoutMode::Square || s.layout == LayoutMode::Vertical)
+		return ensureContrast(Color::hex("#a9aba6"), s.surfaceColor, 6.0f);
 	return ensureContrast(Color::hex("#8e908c"), s.surfaceColor, 4.6f);
 }
 
@@ -1087,11 +1140,16 @@ void studioColors(const Style &s, LayerSet &set, Color &title, Color &artist, Co
 {
 	switch (s.composition) {
 	case Composition::Duotone: {
-		const Color A = set.tones[0];
+		const Color A = set.tones[0], B = set.tones[1];
 		title = A;
 		artist = A.withAlpha(0.86f);
 		album = A.withAlpha(0.66f);
-		set.trackColor = A.withAlpha(0.2f);
+		// The progress sits in field B: ink fill on an opaque mid-tone track. The track is
+		// at least 3:1 against the paper and the fill at least 3:1 against the track.
+		Color track = ensureContrast(B.mix(A, 0.5f), B, 3.2f);
+		if (contrastRatio(A, track) < 3.0f)
+			track = B.mix(A, 0.42f);
+		set.trackColor = track;
 		set.timeColor = A.withAlpha(0.8f);
 		set.accent = A;
 		break;

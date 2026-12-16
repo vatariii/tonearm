@@ -275,6 +275,14 @@ Image fallbackArtwork(int size, uint64_t seed, const Palette &pal)
 	return img;
 }
 
+// Cutout's type floats on any scene with no card: a crisp, scale-aware dark edge
+// (about 1.25 logical px) carries it on bright scenes; on dark ones the light glyphs
+// read by themselves. The soft halo drawn before it stays for busy gameplay.
+static void cutoutEdge(Image &dst, const Image &glyphs, float u)
+{
+	outline(dst, glyphs, 0, 0, std::clamp(1.25f * u, 1.5f, 3.0f), Color{0.02f, 0.02f, 0.03f, 0.92f});
+}
+
 static LayerImage textLayer(TextEngine &te, const std::string &str, const TextBox &box, const Color &color, bool marquee,
 			    int pad, const Style &s, const Color &glowTint, float glowAmount, float u)
 {
@@ -303,6 +311,8 @@ static LayerImage textLayer(TextEngine &te, const std::string &str, const TextBo
 		Image withGlow(run.image.width(), run.image.height());
 		// Cutout's dark halo hugs the glyphs; Neon's coloured glow breathes wider.
 		glow(withGlow, run.image, 0, 0, (s.composition == Composition::Cutout ? 4.5f : 6.0f) * u, glowTint, glowAmount);
+		if (s.composition == Composition::Cutout)
+			cutoutEdge(withGlow, run.image, u);
 		composite(withGlow, run.image, 0, 0);
 		run.image = std::move(withGlow);
 	}
@@ -317,7 +327,11 @@ static LayerImage textLayer(TextEngine &te, const std::string &str, const TextBo
 // the first fits; when no break lets the second line fit too, the fullest first line and
 // an ellipsized second. False when the title has no break at all (one long word, or
 // scripts written without spaces): the layout then keeps one line and the marquee.
-static bool splitTitle(TextEngine &te, const std::string &str, const FontSpec &font, float w, std::string &a, std::string &b)
+// Breaks fall only at ASCII spaces, so UTF-8 sequences and grapheme clusters stay whole.
+// A line "fits" exactly when the renderer would not ellipsize it: the same measurement,
+// with no tolerance (a first line a fraction wider than the box used to be accepted here
+// and then ellipsized by the renderer, giving "Slow Light Ov… / the Harbour").
+bool splitTitle(TextEngine &te, const std::string &str, const FontSpec &font, float w, std::string &a, std::string &b)
 {
 	std::vector<size_t> breaks;
 	for (size_t i = 1; i + 1 < str.size(); ++i)
@@ -327,14 +341,14 @@ static bool splitTitle(TextEngine &te, const std::string &str, const FontSpec &f
 	size_t pick = std::string::npos, greedy = std::string::npos;
 	for (size_t k : breaks) {
 		const float w1 = te.measure(str.substr(0, k), font).width;
-		if (w1 > w + 0.5f)
+		if (w1 > w)
 			break;
 		greedy = k;
 		size_t r = k;
 		while (r < str.size() && str[r] == ' ')
 			++r;
 		const float w2 = te.measure(str.substr(r), font).width;
-		if (w2 <= w + 0.5f && std::max(w1, w2) < best - 0.5f) {
+		if (w2 <= w && std::max(w1, w2) < best - 0.5f) {
 			best = std::max(w1, w2);
 			pick = k;
 		}
@@ -413,10 +427,26 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 		Layout L2 = computeLayout(s, two);
 		const Layout &L1 = set->layout;
 		if (L2.title.lines == 2 && L2.artist.visible == L1.artist.visible && L2.album.visible == L1.album.visible &&
-		    splitTitle(te, c.title, L2.title.font, L2.title.rect.w, titleA, titleB))
+		    splitTitle(te, c.title, L2.title.font, L2.title.rect.w, titleA, titleB)) {
+			set->layout = std::move(L2);
+			lc = two;
+		} else {
+			titleA.clear();
+		}
+	}
+	// The same for a too-long artist where the layout opts in, provided the album stays.
+	std::string artistA, artistB;
+	if (set->layout.artistWrap && set->layout.artist.visible && !set->placeholder && !c.artist.empty() &&
+	    te.measure(c.artist, set->layout.artist.font).width > set->layout.artist.rect.w) {
+		LayoutContent two = lc;
+		two.artistLines = 2;
+		Layout L2 = computeLayout(s, two);
+		const Layout &L1 = set->layout;
+		if (L2.artist.lines == 2 && L2.album.visible == L1.album.visible && L2.title.lines == L1.title.lines &&
+		    splitTitle(te, c.artist, L2.artist.font, L2.artist.rect.w, artistA, artistB))
 			set->layout = std::move(L2);
 		else
-			titleA.clear();
+			artistA.clear();
 	}
 	const Layout &L = set->layout;
 	const float u = L.unit;
@@ -760,7 +790,10 @@ std::shared_ptr<LayerSet> rasterizeLayers(const Style &s, const DisplayContent &
 	else
 		set->title = textLayer(te, c.title, L.title, titleC, marquee, glowPad, s, halo ? haloTint : set->accent,
 				       neonGlow ? 0.55f * s.glowStrength : (halo ? 0.62f : 0.0f), u);
-	set->artist = textLayer(te, c.artist, L.artist, artistC, marquee, glowPad, s, halo ? haloTint : set->accent, halo ? 0.62f : 0.0f, u);
+	if (L.artist.lines == 2 && !artistA.empty())
+		set->artist = titleLayer2(te, artistA, artistB, L.artist, artistC, glowPad);
+	else
+		set->artist = textLayer(te, c.artist, L.artist, artistC, marquee, glowPad, s, halo ? haloTint : set->accent, halo ? 0.62f : 0.0f, u);
 	set->album = textLayer(te, c.album, L.album, albumC, marquee, glowPad, s, halo ? haloTint : set->accent, halo ? 0.62f : 0.0f, u);
 	if (comp == Composition::Capsule) {
 		// The resting island's own line(s), set at the pill's size.
@@ -799,6 +832,7 @@ TimeLayers rasterizeTimes(const Style &s, const LayerSet &set, int elapsedSec, i
 		if (halo) {
 			Image withGlow(run.image.width(), run.image.height());
 			glow(withGlow, run.image, 0, 0, 4.5f * L.unit, Color{0, 0, 0, 1}, 0.6f);
+			cutoutEdge(withGlow, run.image, L.unit);
 			composite(withGlow, run.image, 0, 0);
 			run.image = std::move(withGlow);
 		}
