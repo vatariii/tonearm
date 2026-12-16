@@ -152,12 +152,12 @@ One coordinated pass over the twenty studio presets after the post-Gemini handof
 | Cassette | Rebuilt shell (bevels, five screws, foot with head opening, recessed window, tape span), a counter box in Expanded, a J-card behind the shell in Square/Vertical. Tape packs follow elapsed time. Expanded height 232→256. |
 | Jewel | Silver disc with mirror band and matrix/accent arcs that turn; the iridescent sheen is a separate fixed layer. Case thickness, blurred contact shadow. |
 | Radio | The decorative knob is gone. Brushed-aluminium plate, smoked-glass display with amber backlight, 41-tick calibrated scale, needle glow in the accent. |
-| Terminal | Square rebuilt: a centred viewport with a key column (artist, album, elapsed, remaining). |
+| Terminal | Square rebuilt: a centred viewport (0.55 of the width) with a key column (artist, album, elapsed, remaining) wide enough for typical artist names. |
 | Broadcast | The plate carries only the title (two lines in Square/Vertical); a light, cover-tinted band holds artist over album and the times. Square/Vertical: cover, plate and band stepped and anchored to the foot. No LIVE label. |
 | Metro | Square: an L-shaped route down the left edge and along the foot. Vertical: the route runs the full card height. Elapsed at the first terminal, remaining at the last. |
-| Paper | Warm newsprint, unframed photograph, masthead rules; Square sidebar column; two-line headlines. |
+| Paper | Warm newsprint, unframed photograph, masthead rules; two-line headlines. Square is a printed page: the masthead across the top, the photograph (0.55 of the width) with a credits sidebar opened by a hairline, the headline group centred between masthead and underline. |
 | Kinetic | Square/Vertical rebuilt type-first with two-line titles; Compact chip tightened. |
-| Oscillo | Brighter 1.6u trace core with a halo; Expanded scope 0.42 of the width; Square type top-aligned over a full-width scope; Vertical scope 0.28 of the height. Silence is a flat line. |
+| Oscillo | Brighter 1.6u trace core with a halo; Expanded scope 0.42 of the width; Square type top-aligned over a full-width scope; Vertical scope 0.28 of the height; two-line titles in Square/Vertical. Silence is a flat line. |
 | Duotone | Curated pair (held-back ink field, pale field turned in hue; neutral fallback). Square/Vertical: centred larger cover, progress along the seam inside the pale field, two-line title. Vertical height 520→450. |
 | Parallax | Three planes: plate inset under an overhanging cover, the cover's own cast shadow, a text plane crossing the plate edge. Depth offsets only during transitions; no drift. Square sets the times large on the plate. |
 | Cutout | Type column capped (300/360u) in Compact/Expanded; rails exactly the cover width in Square/Vertical; halo tightened to 4.5u. Surface alpha stays 0. |

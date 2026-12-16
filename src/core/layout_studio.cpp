@@ -1093,7 +1093,7 @@ void layoutTerminal(Layout &L, const Style &s, LayoutContent &c)
 		bare.times = TimeDisplay::Hidden;
 		const float ph = rowH(bare, c, u, true);
 		const float below = lineHeightFor(tf) + (ph > 0 ? R(10 * u) + ph : 0.0f);
-		const float side = std::max(8.0f, std::min(R(in.w * 0.6f), in.h - below - R(16 * u)));
+		const float side = std::max(8.0f, std::min(R(in.w * 0.55f), in.h - below - R(16 * u)));
 		viewport(in.x, R(in.y + std::max(0.0f, in.h - side - R(16 * u) - below) * 0.5f), side);
 		const float cx = L.feature2.right() + R(16 * u), cw = in.right() - cx;
 		float y = L.feature2.y + R(2 * u);
@@ -1397,14 +1397,18 @@ void layoutPaper(Layout &L, const Style &s, LayoutContent &c)
 	if (!vertical && art) {
 		// Square: the photograph with a sidebar column of the artist and album beside it,
 		// the headline and the inked underline across the page beneath.
-		// The photograph takes the height the headline and underline leave, so the page has
-		// no slack between the headline and the foot.
+		// The masthead runs across the whole page; the photograph keeps a sidebar wide enough
+		// for the credits, and whatever height that leaves is shared above and below the
+		// photograph-and-headline group so the page has no dead band.
 		const float th = titleBlockHeight(tf, c.titleLines);
 		const float below = R(12 * u) + th + (ph > 0 ? R(14 * u) + ph : 0.0f);
-		const float side = std::max(8.0f, std::min(R(in.w * 0.6f), in.h - below));
-		photo(square(in.x, in.y, side));
+		const float y0 = masthead(in.x, in.y, in.w) + R(10 * u);
+		const float side = std::max(8.0f, std::min(R(in.w * 0.55f), in.bottom() - y0 - below));
+		const float slack = std::max(0.0f, in.bottom() - y0 - below - side);
+		photo(square(in.x, y0 + R(slack * 0.5f), side));
 		const float cx = L.art.right() + R(16 * u), cw = in.right() - cx;
-		float y = masthead(cx, in.y, cw) + R(8 * u);
+		rule(L, cx, L.art.y, cw);
+		float y = L.art.y + R(8 * u);
 		const FontSpec af = scaled(s.artistFont, u), bf = scaled(s.albumFont, u);
 		if (c.hasArtist) {
 			L.artist = box(cx, y, cw, af);
@@ -1590,6 +1594,7 @@ void layoutOscillo(Layout &L, const Style &s, LayoutContent &c)
 		return;
 	}
 	const bool vertical = s.layout == LayoutMode::Vertical;
+	L.titleWrap = true;  // Square/Vertical have the height for a second title line
 	const float p = R(18 * u);
 	const Rect in = C.inset(p);
 	const float ph = rowH(s, c, u, true);
