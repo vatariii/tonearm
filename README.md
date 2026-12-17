@@ -7,8 +7,8 @@
 
 <p align="center">
   <b>Your music, beautifully presented.</b><br>
-  A native now-playing source for OBS Studio: ten presets with colors drawn from the artwork,
-  optional animated album art, a living vinyl turntable and a meter that follows your real audio.
+  A native now-playing source for OBS Studio: thirty presets with colors drawn from the artwork,
+  optional animated album art, a living vinyl turntable and visuals that follow your real audio.
 </p>
 
 <p align="center">
@@ -22,15 +22,15 @@
 
 <p align="center">
   <sub>Windows 10 and 11, 64-bit &nbsp;·&nbsp; OBS Studio 30.2 or newer<br>
-  Version 0.4.2 &nbsp;·&nbsp; A&nbsp;zip, no&nbsp;installer &nbsp;·&nbsp; <a href="LICENSE">Free&nbsp;and&nbsp;open&nbsp;source</a></sub>
+  Version 0.5.0 &nbsp;·&nbsp; A&nbsp;zip, no&nbsp;installer &nbsp;·&nbsp; <a href="LICENSE">Free&nbsp;and&nbsp;open&nbsp;source</a></sub>
 </p>
 
 <p align="center">
-  <a href="#ten-presets">Presets</a> &nbsp;·&nbsp;
+  <a href="#thirty-presets">Presets</a> &nbsp;·&nbsp;
   <a href="#four-layouts">Layouts</a> &nbsp;·&nbsp;
   <a href="#the-collection">Gallery</a> &nbsp;·&nbsp;
   <a href="#animated-album-artwork">Animated&nbsp;artwork</a> &nbsp;·&nbsp;
-  <a href="#frequency">Frequency</a> &nbsp;·&nbsp;
+  <a href="#frequency-and-oscillo">Frequency</a> &nbsp;·&nbsp;
   <a href="#turntable">Turntable</a> &nbsp;·&nbsp;
   <a href="#features">Features</a> &nbsp;·&nbsp;
   <a href="#install">Install</a> &nbsp;·&nbsp;
@@ -43,9 +43,9 @@
   <img src="docs/media/hero.webp" width="880" alt="Four Tonearm overlays on a dark stage. The large Turntable card spins a copper record in front of its sleeve, changes to a song with a long title that scrolls, then returns. Below it sit an Apex bar with its diagonal cut and segmented progress and a Glass bar; beside it stands a tall Chromatic card with sleeves fanned behind the cover.">
 </p>
 
-Tonearm reads the track Windows already knows about, from Apple Music, Spotify or any other player in the volume flyout, and draws it inside OBS as a real source: title, artist, album, artwork and a progress bar that keeps moving between the player's updates. There's no browser source to host, no account to link and no API key to paste. Ten presets and four layouts range from a slim bar along the bottom of the screen to a tall card beside your camera.
+Tonearm reads the track Windows already knows about, from Apple Music, Spotify or any other player in the volume flyout, and draws it inside OBS as a real source: title, artist, album, artwork and a progress bar that keeps moving between the player's updates. There's no browser source to host, no account to link and no API key to paste. Thirty presets and four layouts range from a slim bar along the bottom of the screen to a tall card beside your camera.
 
-## Ten presets
+## Thirty presets
 
 <p align="center">
   <img src="docs/media/presets.webp" width="880" alt="One expanded Tonearm card changing through the ten presets in turn, Glass, Minimal, Neon, Editorial, Turntable, Apex, Halo, Frequency, Chromatic and Arcade, with the active name underlined below. Frequency's bars move with audio, and Arcade redraws the cover as pixel art.">
@@ -62,11 +62,31 @@ Each preset is its own idea of what a now-playing card should be, with its own t
 | **Turntable** | Puts the sleeve on the deck and the record on the platter. [More below.](#turntable) |
 | **Apex** | Cuts the cover on a diagonal behind a luminous seam, with a heavy italic title and a segmented progress strip. |
 | **Halo** | Sets a round cover inside a fine progress ring. |
-| **Frequency** | Adds eight bars that follow the real audio of an OBS source you choose. [More below.](#frequency) |
+| **Frequency** | Adds eight bars that follow the real audio of an OBS source you choose. [More below.](#frequency-and-oscillo) |
 | **Chromatic** | Fans palette-colored sleeves behind the cover over a field of the album's colors. |
 | **Arcade** | Turns the cover into live pixel art inside a plum panel with stepped corners and a segmented progress bar. Animated covers are pixelated frame by frame. |
+| **Capsule** | An island that opens for a new track, then rests as a slim pill. |
+| **Mosaic** | Separate tiles with clear gutters: the cover, a cover-toned details tile and an inset rail. |
+| **Aura** | A crisp cover overlapping a panel made from a softened crop of the cover itself. |
+| **Gallery** | A plaster wall, a dark frame with a mat, and a wall label. |
+| **Index** | An archival catalogue card with a ruled grid, field labels and a registration stripe. |
+| **Column** | A slim color spine with the cover and the type on one axis. |
+| **Cassette** | A tape shell with screws and a window where the reels turn as the song plays. |
+| **Jewel** | A clear CD case with a silver disc turning under fixed iridescent light. |
+| **Radio** | A brushed-aluminium receiver with a smoked-glass display and a tuning scale. |
+| **Terminal** | A character-cell screen with a key column, a prompt and cell progress. |
+| **Broadcast** | A stepped lower third: a dark title plate over a light band. |
+| **Metro** | A route line whose stop moves with the song; the terminals carry the times. |
+| **Paper** | Warm newsprint with a printed photograph, a masthead rule and ink type. |
+| **Kinetic** | Type as the hero, with the artist set on an accent block. |
+| **Oscillo** | Cover and type beside a scope that draws the real waveform of an OBS audio source. [More below.](#frequency-and-oscillo) |
+| **Duotone** | Two solid fields: the cover in one, the type in the other, progress on the seam. |
+| **Parallax** | Three planes: a back plate, the raised cover with its shadow, and a text plane. |
+| **Cutout** | No card at all: cover, type and progress float on your scene with a dark outline. |
+| **Cinema** | The whole cover in a letterbox with a credits-style title card. |
+| **Ticket** | Printed stock with a body and a stub on either side of a punched perforation. |
 
-Arcade is new in 0.4.2. Apex, Halo, Frequency and Chromatic are new in 0.4.0.
+The twenty presets from Capsule to Ticket are new in 0.5.0. Arcade is new in 0.4.2. Apex, Halo, Frequency and Chromatic are new in 0.4.0. The animation above cycles the first ten; [the collection](#the-collection) shows all thirty.
 
 ## Four layouts
 
@@ -79,10 +99,10 @@ Every preset comes in four shapes: compact and expanded bars, a square card and 
 ## The collection
 
 <p align="center">
-  <img src="docs/media/collection.webp" width="880" alt="All ten presets as square cards in two rows of five, each with its name beneath: Glass, Minimal, Neon, Editorial and Turntable, then Apex, Halo, Frequency, Chromatic and Arcade.">
+  <img src="docs/media/collection.webp" width="880" alt="All thirty presets as square cards in six rows of five, each with its name beneath: Glass, Minimal, Neon, Editorial, Turntable; Apex, Halo, Frequency, Chromatic, Arcade; Capsule, Mosaic, Aura, Gallery, Index; Column, Cassette, Jewel, Radio, Terminal; Broadcast, Metro, Paper, Kinetic, Oscillo; Duotone, Parallax, Cutout, Cinema and Ticket.">
 </p>
 
-Ten presets in four layouts make forty overlays. Open a preset to see it in its vertical, square, expanded and compact layouts.
+Thirty presets in four layouts make 120 overlays. Open a preset to see it in its vertical, square, expanded and compact layouts.
 
 <details>
 <summary><b>Glass</b></summary>
@@ -144,6 +164,126 @@ Ten presets in four layouts make forty overlays. Open a preset to see it in its 
 <img src="docs/media/presets/arcade.webp" width="880" alt="Arcade preset in its vertical, square, expanded and compact layouts: plum pixel-art panels with stepped corners, a pixelated neon-ring cover and a segmented progress bar">
 </details>
 
+<details>
+<summary><b>Capsule</b></summary>
+<br>
+<img src="docs/media/presets/capsule.webp" width="880" alt="Capsule preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Mosaic</b></summary>
+<br>
+<img src="docs/media/presets/mosaic.webp" width="880" alt="Mosaic preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Aura</b></summary>
+<br>
+<img src="docs/media/presets/aura.webp" width="880" alt="Aura preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Gallery</b></summary>
+<br>
+<img src="docs/media/presets/gallery.webp" width="880" alt="Gallery preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Index</b></summary>
+<br>
+<img src="docs/media/presets/index.webp" width="880" alt="Index preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Column</b></summary>
+<br>
+<img src="docs/media/presets/column.webp" width="880" alt="Column preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Cassette</b></summary>
+<br>
+<img src="docs/media/presets/cassette.webp" width="880" alt="Cassette preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Jewel</b></summary>
+<br>
+<img src="docs/media/presets/jewel.webp" width="880" alt="Jewel preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Radio</b></summary>
+<br>
+<img src="docs/media/presets/radio.webp" width="880" alt="Radio preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Terminal</b></summary>
+<br>
+<img src="docs/media/presets/terminal.webp" width="880" alt="Terminal preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Broadcast</b></summary>
+<br>
+<img src="docs/media/presets/broadcast.webp" width="880" alt="Broadcast preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Metro</b></summary>
+<br>
+<img src="docs/media/presets/metro.webp" width="880" alt="Metro preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Paper</b></summary>
+<br>
+<img src="docs/media/presets/paper.webp" width="880" alt="Paper preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Kinetic</b></summary>
+<br>
+<img src="docs/media/presets/kinetic.webp" width="880" alt="Kinetic preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Oscillo</b></summary>
+<br>
+<img src="docs/media/presets/oscillo.webp" width="880" alt="Oscillo preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Duotone</b></summary>
+<br>
+<img src="docs/media/presets/duotone.webp" width="880" alt="Duotone preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Parallax</b></summary>
+<br>
+<img src="docs/media/presets/parallax.webp" width="880" alt="Parallax preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Cutout</b></summary>
+<br>
+<img src="docs/media/presets/cutout.webp" width="880" alt="Cutout preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Cinema</b></summary>
+<br>
+<img src="docs/media/presets/cinema.webp" width="880" alt="Cinema preset in its vertical, square, expanded and compact layouts">
+</details>
+
+<details>
+<summary><b>Ticket</b></summary>
+<br>
+<img src="docs/media/presets/ticket.webp" width="880" alt="Ticket preset in its vertical, square, expanded and compact layouts">
+</details>
+
 ## Animated album artwork
 
 <p align="center">
@@ -159,15 +299,15 @@ Many albums on Apple Music have a moving cover. Turn on **Animated artwork** and
 
 You can also skip the online lookup and point Tonearm at a folder of your own videos. [Animated artwork](docs/animated-artwork.md) explains matching, quality, the cache and privacy.
 
-## Frequency
+## Frequency and Oscillo
 
 <p align="center">
   <img src="docs/media/frequency.webp" width="880" alt="The Frequency preset in its vertical, square, expanded and compact layouts. Eight bars rise and fall with the music while the track plays.">
 </p>
 
-Frequency is the one preset that listens. Pick an OBS audio source, ideally an **Application Audio Capture** of your music player, and eight bars follow what that source actually plays, from bass on the left to treble on the right. Sensitivity, smoothing and peak markers are adjustable.
+Frequency and Oscillo are the two presets that listen. Pick an OBS audio source, ideally an **Application Audio Capture** of your music player, and eight bars follow what that source actually plays, from bass on the left to treble on the right. Sensitivity, smoothing and peak markers are adjustable. Oscillo draws the same source as a live waveform trace in a small scope instead of bars.
 
-- **Real audio or nothing.** With no source, a muted player or silence, the meter rests in its finished, unlit state. It never animates on its own, never guesses from the track's progress and never falls back to your microphone or desktop audio.
+- **Real audio or nothing.** With no source, a muted player or silence, the bars or trace rest in its finished, unlit state. It never animates on its own, never guesses from the track's progress and never falls back to your microphone or desktop audio.
 - **Stays on your PC.** The audio is analyzed in memory 50 times a second and then discarded. Nothing is recorded, stored or sent anywhere.
 - **Calmer under Reduce motion,** without peak markers.
 
@@ -199,7 +339,7 @@ The album sleeve stands at the back of the deck, and the record turns in front o
 
 ## Install
 
-1. Download `tonearm-v0.4.2-windows-x64.zip` from the [latest release](https://github.com/vatariii/tonearm/releases/latest). Not the `-pdb` zip, and not the source code archives.
+1. Download `tonearm-v0.5.0-windows-x64.zip` from the [latest release](https://github.com/vatariii/tonearm/releases/latest). Not the `-pdb` zip, and not the source code archives.
 2. Close OBS completely, including from the system tray.
 3. Extract the zip into your OBS folder, usually `C:\Program Files\obs-studio`. It contains an `obs-plugins` and a `data` folder that **merge** into the ones already there; if Windows asks, choose to merge, never to replace.
 4. Start OBS, click **+** under Sources and add **Tonearm Now Playing**.

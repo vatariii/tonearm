@@ -81,6 +81,13 @@ struct LayerSet {
 	LayerImage artOverlay;
 	LayerImage title, artist, album, source;
 	bool placeholder = false;
+
+	// Studio presets (raster_studio.cpp): parts the scene moves on their own (reel hub,
+	// disc, case, Parallax planes, Capsule's small cover), the resting Capsule's text and
+	// per-preset tones (documented in raster_studio.hpp).
+	LayerImage parts[3];
+	LayerImage pillTitle, pillArtist;
+	Color tones[4];
 };
 
 struct TimeLayers {
@@ -92,6 +99,9 @@ struct TimeLayers {
 // CPU rasterization of every static layer. Runs on a worker thread.
 std::shared_ptr<LayerSet> rasterizeLayers(const Style &style, const DisplayContent &content, TextEngine &text);
 
+// Splits a too-wide studio title into two lines at a space (see raster.cpp). Exposed for tests.
+bool splitTitle(TextEngine &te, const std::string &str, const FontSpec &font, float w, std::string &a, std::string &b);
+
 // Small per-second raster for the time labels.
 TimeLayers rasterizeTimes(const Style &style, const LayerSet &set, int elapsedSec, int remainingSec, TextEngine &text);
 
@@ -100,6 +110,8 @@ std::string formatTime(int seconds, bool negative);
 // A soft, enlarged bleed of the cover's own light filling `w` x `h` (square layouts
 // that show the whole cover on top of it).
 Image coverBleed(const DisplayContent &c, const Palette &pal, int w, int h);
+// The cover cropped to fill w x h and softened (shapes kept, detail gone).
+Image coverCrop(const DisplayContent &c, const Palette &pal, int w, int h);
 
 // Procedural artwork used when a track has none. Deterministic per seed.
 Image fallbackArtwork(int size, uint64_t seed, const Palette &pal);

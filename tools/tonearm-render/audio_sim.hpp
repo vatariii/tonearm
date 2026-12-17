@@ -2,6 +2,7 @@
 // Shared by tonearm-render and tonearm-sequence (documentation tools only).
 #pragma once
 #include "core/spectrum.hpp"
+#include "core/waveform.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -11,7 +12,7 @@
 
 namespace tonearm {
 
-// Generated audio for the Frequency preset, fed through the same path the plugin
+// Generated audio for Frequency and Oscillo, fed through the same path the plugin
 // uses: planar stereo blocks into an AudioRing, analysis of the latest 2048 samples
 // at 50 Hz. Nothing here is recorded; the samples exist only in memory.
 struct AudioSim {
@@ -24,6 +25,7 @@ struct AudioSim {
 	uint64_t fed = 0;
 	double nextAnalysis = 0;
 	SpectrumFrame frame;
+	WaveFrame wave; // Oscillo
 
 	// A deterministic "track": kick and bass, a chord pad, hi-hats and a lead that
 	// moves, so all eight bands breathe at musical rates.
@@ -70,6 +72,7 @@ struct AudioSim {
 	{
 		if (kind == "none") {
 			frame.active = false;
+			wave.active = false;
 			return;
 		}
 		const uint64_t target = static_cast<uint64_t>(t * kRate);
@@ -88,6 +91,7 @@ struct AudioSim {
 				analyzer.analyze(block, frame.db);
 				frame.active = true;
 				++frame.serial;
+				buildWave(block, SpectrumAnalyzer::kSize, 1024, wave);
 			}
 		}
 	}

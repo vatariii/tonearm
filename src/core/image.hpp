@@ -114,6 +114,10 @@ void dropShadow(Image &dst, const Rect &r, float radius, float blurRadius, float
 // Adds a soft glow (blurred, tinted copy) of `src` underneath it into `dst`.
 void glow(Image &dst, const Image &src, int x, int y, float radius, const Color &tint, float strength);
 
+// Adds a crisp outline of `src` underneath it into `dst`: the alpha grown by `radius`
+// pixels (anti-aliased disc), tinted. For small text runs at raster time, not per frame.
+void outline(Image &dst, const Image &src, int x, int y, float radius, const Color &tint);
+
 // Fine film grain / dither noise to avoid gradient banding. Deterministic.
 void addNoise(Image &img, float amount, uint32_t seed = 1337u);
 

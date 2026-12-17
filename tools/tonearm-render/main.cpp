@@ -332,6 +332,7 @@ struct Harness {
 		in.now = base + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(t));
 		audio.advance(t);
 		in.spectrum = audio.frame;
+		in.wave = audio.wave;
 		scene.update(t, in);
 		if (auto req = scene.layerRequest()) {
 			scene.provideLayers(req->key, rasterizeLayers(req->style, req->content, *text));
@@ -534,7 +535,7 @@ int main(int argc, char **argv)
 		return 0;
 	}
 
-	std::fprintf(stderr, "usage: tonearm-render still|transition|marquee|pause|seek|record [--preset glass|minimal|neon|editorial|turntable|apex|halo|frequency|chromatic] "
+	std::fprintf(stderr, "usage: tonearm-render still|transition|marquee|pause|seek|record [--preset ID (see the preset list)] "
 			     "[--layout compact|expanded|square|vertical] [--track N] [--to N] [--pos S] [--status playing|paused] "
 			     "[--scale F] [--out file.png] [--outdir dir] [--bg stage|none] [--no-art] [--reduced-motion] [--tracks manifest.tsv]\n"
 			     "       [--variant N] [--audio none|silence|synth|sine:HZ|file.wav] [--fixture white|black|gray|saturated|muddy] [--unknown-duration] [--opacity 0-100]\n");

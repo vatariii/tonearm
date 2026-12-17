@@ -41,7 +41,9 @@ TEST("raster: text stays readable on artwork-derived surfaces")
 		for (int i = 0; i < demoTrackCount(); ++i) {
 			const Style s = makePreset(p.id, LayoutMode::ExpandedHorizontal);
 			auto set = rasterizeLayers(s, content(i), testsupport::text());
-			const float ratio = contrastRatio(over(set->timeColor, set->surfaceTone), set->surfaceTone);
+			// Broadcast prints its times on the light band (tones[0]), not on the dark plate.
+			const Color under = std::string(p.id) == "broadcast" ? set->tones[0] : set->surfaceTone;
+			const float ratio = contrastRatio(over(set->timeColor, under), under);
 			CHECK_MSG(ratio >= 4.4f, std::string(p.id) + " track " + std::to_string(i) + ": time contrast " + std::to_string(ratio));
 			CHECK_MSG(contrastRatio(set->accent, set->surfaceTone) >= 2.9f || s.accentMode == AccentMode::Custom,
 				  std::string(p.id) + " track " + std::to_string(i) + ": accent contrast");
@@ -219,4 +221,31 @@ TEST("raster: tiny and one-pixel artwork images are handled")
 				CHECK_MSG(set && set->surface.valid(), std::string(p.id) + " " + std::to_string(side) + "px art");
 			}
 	}
+}
+
+TEST("raster: Duotone's inset progress holds 3:1 track and fill in every layout")
+{
+	const LayoutMode modes[] = {LayoutMode::CompactHorizontal, LayoutMode::ExpandedHorizontal, LayoutMode::Square, LayoutMode::Vertical};
+	for (LayoutMode m : modes)
+		for (int i = 0; i < demoTrackCount(); ++i) {
+			const Style s = makePreset("duotone", m);
+			auto set = rasterizeLayers(s, content(i), testsupport::text());
+			const std::string what = "duotone " + std::to_string(static_cast<int>(m)) + " track " + std::to_string(i);
+			const Color A = set->tones[0], B = set->tones[1];
+			CHECK_MSG(set->layout.progressVisible, what);
+			CHECK_MSG(set->layout.progress.h >= 3.0f * set->layout.unit - 0.01f, what + ": bar " + std::to_string(set->layout.progress.h));
+			CHECK_MSG(B.a > 0.99f && set->trackColor.a > 0.99f, what + ": opaque field and track");
+			const float trackVsField = contrastRatio(set->trackColor, B), fillVsTrack = contrastRatio(A, set->trackColor);
+			CHECK_MSG(trackVsField >= 3.0f, what + ": track vs field " + std::to_string(trackVsField));
+			CHECK_MSG(fillVsTrack >= 3.0f, what + ": fill vs track " + std::to_string(fillVsTrack));
+		}
+}
+
+TEST("raster: Paper Square sets a long artist on two lines without ellipsizing the first")
+{
+	const Style s = makePreset("paper", LayoutMode::Square);
+	auto set = rasterizeLayers(s, content(3), testsupport::text());
+	CHECK(set->layout.artist.lines == 2);
+	auto one = rasterizeLayers(s, content(0), testsupport::text());
+	CHECK(one->layout.artist.lines == 1);
 }

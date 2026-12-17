@@ -49,6 +49,47 @@ Choreography choreographyFor(Composition c)
 		return {0.36f, 0.26f, {0, -5}, {0, 10}, 0.96f, stagger * 1.1f};
 	case Composition::Arcade:
 		return {0.40f, 0.30f, {0, 0}, {0, 0}, 1.0f, 0.0f}; // stepped fades, no sub-pixel travel
+	// Studio collection.
+	case Composition::Capsule:
+		return {0.30f, 0.24f, {0, -3}, {0, 5}, 1.0f, stagger * 0.8f};
+	case Composition::Mosaic:
+		return {0.30f, 0.34f, {0, -4}, {0, 7}, 0.96f, stagger * 1.6f}; // tiles settle art -> meta -> timing
+	case Composition::Aura:
+		return {0.38f, 0.28f, {0, -5}, {0, 8}, 0.95f, stagger * 1.2f};
+	case Composition::Gallery:
+		return {0.40f, 0.34f, {0, -3}, {0, 5}, 1.0f, stagger * 1.6f};
+	case Composition::Index:
+		return {0.28f, 0.26f, {-6, 0}, {10, 0}, 1.0f, stagger * 0.9f};
+	case Composition::Column:
+		return {0.32f, 0.26f, {0, 6}, {0, -9}, 1.0f, stagger}; // type moves against the cover
+	case Composition::Cassette:
+		return {0.34f, 0.28f, {0, -3}, {0, 5}, 1.0f, stagger};
+	case Composition::Jewel:
+		return {0.36f, 0.30f, {0, -4}, {0, 6}, 1.0f, stagger * 1.1f};
+	case Composition::Radio:
+		return {0.34f, 0.40f, {0, 0}, {0, 0}, 1.0f, stagger * 0.6f}; // the display dims and relights
+	case Composition::Terminal:
+		return {0.22f, 0.24f, {0, 0}, {0, 0}, 1.0f, stagger * 1.2f};
+	case Composition::Broadcast:
+		return {0.26f, 0.30f, {-6, 0}, {12, 0}, 1.0f, 40.0f};
+	case Composition::Metro:
+		return {0.34f, 0.28f, {-5, 0}, {8, 0}, 1.0f, stagger};
+	case Composition::Paper:
+		return {0.36f, 0.30f, {0, 0}, {0, 0}, 1.0f, stagger * 1.4f};
+	case Composition::Kinetic:
+		return {0.30f, 0.22f, {0, 0}, {0, 8}, 1.0f, stagger * 1.6f};
+	case Composition::Oscillo:
+		return {0.34f, 0.28f, {0, -4}, {0, 6}, 0.97f, stagger};
+	case Composition::Duotone:
+		return {0.30f, 0.30f, {-6, 0}, {10, 0}, 1.0f, stagger};
+	case Composition::Parallax:
+		return {0.34f, 0.22f, {-6, 0}, {6, 0}, 1.0f, stagger};
+	case Composition::Cutout:
+		return {0.34f, 0.26f, {0, -5}, {0, 8}, 0.96f, stagger};
+	case Composition::Cinema:
+		return {0.42f, 0.52f, {0, 0}, {0, 3}, 1.0f, stagger * 1.4f}; // fade through the dark
+	case Composition::Ticket:
+		return {0.32f, 0.28f, {-5, 0}, {9, 0}, 1.0f, stagger};
 	}
 	return {0.38f, 0.26f, {0, -6}, {0, 9}, 0.94f, stagger};
 }
@@ -107,9 +148,12 @@ void Scene::setStyle(const Style &style)
 
 double Scene::transitionDuration() const
 {
-	if (transitionKind_ == TransitionKind::Track)
-		// Arcade's stepped pixel dissolve is short by design (about 320 ms at 100 % speed).
-		return duration(style_.composition == Composition::Arcade ? 320.0 : durTrack);
+	if (transitionKind_ == TransitionKind::Track) {
+		// Arcade's stepped pixel dissolve is short by design (about 320 ms at 100 % speed);
+		// Cinema fades through dark and Capsule morphs, so both take a little longer.
+		const Composition c = style_.composition;
+		return duration(c == Composition::Arcade ? 320.0 : c == Composition::Cinema ? 760.0 : c == Composition::Capsule ? 700.0 : durTrack);
+	}
 	return transitionKind_ == TransitionKind::Artwork ? duration(durEmphasis) : duration(durQuick);
 }
 
@@ -244,6 +288,7 @@ void Scene::update(double t, const SceneInput &in)
 	}
 
 	updateCollection(static_cast<float>(dt), in);
+	updateStudio(t, static_cast<float>(dt), in, resuming);
 
 	// Animated artwork: fades in over the still cover once the host has a frame for
 	// exactly the track on screen. A different track drops it at once (its still
@@ -329,6 +374,9 @@ void Scene::provideLayers(uint64_t key, std::shared_ptr<LayerSet> set)
 		prev_ = {};
 		transitionStart_ = -1e9;
 	}
+	// Capsule opens for a new track (or a first appearance) and settles back after a while.
+	if (!prev_.layers || transitionKind_ == TransitionKind::Track)
+		capsuleOpenUntil_ = lastT_ + 4.0;
 	cur_.layers = std::move(set);
 	cur_.shownAt = transitionKind_ == TransitionKind::Track || !prev_.layers ? lastT_ : cur_.shownAt;
 	if (!prev_.layers)
@@ -372,6 +420,8 @@ bool Scene::animating(double t) const
 	if (std::fabs(appear_ - (targetVisible_ ? 1.0f : 0.0f)) > 0.001f)
 		return true;
 	if (style_.composition == Composition::Frequency && (spectrumActive_ || !meter_.resting()))
+		return true;
+	if (isStudio(style_.composition) && studioAnimating())
 		return true;
 	(void)t;
 	return false;
@@ -628,6 +678,10 @@ void Scene::buildFrame(double t, std::vector<DrawOp> &out)
 		return;
 	if (style_.composition == Composition::Arcade) {
 		buildArcadeFrame(t, out);
+		return;
+	}
+	if (isStudio(style_.composition)) {
+		buildStudioFrame(t, out);
 		return;
 	}
 	if (isCollection(style_.composition)) {

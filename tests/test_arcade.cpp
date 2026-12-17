@@ -145,8 +145,8 @@ int countDissolving(const std::vector<DrawOp> &ops, bool *sawInvert = nullptr)
 TEST("arcade: registered as the tenth preset, id round-trips, other presets untouched")
 {
 	const auto &list = presetList();
-	CHECK(list.size() == 10);
-	CHECK(std::string(list.back().id) == "arcade");
+	CHECK(list.size() == 30);
+	CHECK(list.size() > 9 && std::string(list[9].id) == "arcade");
 	const Style s = makePreset("arcade", LayoutMode::CompactHorizontal);
 	CHECK(s.presetId == "arcade");
 	CHECK(s.composition == Composition::Arcade);

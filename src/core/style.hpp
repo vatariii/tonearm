@@ -33,7 +33,25 @@ constexpr float stagger = 50;
 } // namespace tokens
 
 // Appended only: serialized ids, not these values, identify presets, but keep the order stable anyway.
-enum class Composition { Glass, Minimal, Neon, Editorial, Turntable, Apex, Halo, Frequency, Chromatic, Arcade };
+enum class Composition {
+	Glass, Minimal, Neon, Editorial, Turntable, Apex, Halo, Frequency, Chromatic, Arcade,
+	// The 0.5 studio collection (layout_studio.cpp, raster_studio.cpp, scene_studio.cpp).
+	Capsule, Mosaic, Aura, Gallery, Index, Column,                     // contemporary
+	Cassette, Jewel, Radio, Terminal, Broadcast, Metro, Paper,         // music culture
+	Kinetic, Oscillo, Duotone, Parallax, Cutout, Cinema, Ticket,       // experimental
+};
+
+// True for the twenty presets of the studio collection (Capsule .. Ticket).
+constexpr bool isStudio(Composition c)
+{
+	return static_cast<int>(c) >= static_cast<int>(Composition::Capsule);
+}
+
+// Presets that may listen to an OBS audio source the user selects.
+constexpr bool usesAudio(Composition c)
+{
+	return c == Composition::Frequency || c == Composition::Oscillo;
+}
 enum class LayoutMode { CompactHorizontal, ExpandedHorizontal, Square, Vertical };
 enum class TimeDisplay { Hidden, Elapsed, Remaining, Both };
 enum class PausedBehavior { Keep, Dim, HideAfterDelay };
@@ -152,8 +170,8 @@ const std::vector<PresetInfo> &presetList();
 constexpr float kPresetTextScale = 1.06f;
 constexpr float kPresetTextScaleCompact = 1.05f;
 
-// Returns the preset with the given id ("glass", "minimal", "neon", "editorial", "turntable",
-// "apex", "halo", "frequency", "chromatic", "arcade").
+// Returns the preset with the given id (see presetList(): "glass" .. "arcade", then the
+// studio collection "capsule" .. "ticket").
 // Unknown ids return Glass.
 Style makePreset(const std::string &id, LayoutMode layout);
 

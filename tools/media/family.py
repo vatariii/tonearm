@@ -5,7 +5,7 @@
     [        ][      ][ compact   ]
 
 `layouts.webp` animates a real track change in all four at once (Editorial).
-`presets/<preset>.webp` are the static sheets for the 40-combination comparison.
+`presets/<preset>.webp` are the static sheets for the 120-combination comparison.
 """
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +17,9 @@ from common import *  # noqa: E402,F403
 OUT = ROOT / "docs" / "media"
 WORK = Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/tonearm-media")
 LAYOUTS = ["vertical", "square", "expanded", "compact"]
+PRESETS = ["glass", "minimal", "neon", "editorial", "turntable", "apex", "halo", "frequency", "chromatic", "arcade",
+           "capsule", "mosaic", "aura", "gallery", "index", "column", "cassette", "jewel", "radio", "terminal",
+           "broadcast", "metro", "paper", "kinetic", "oscillo", "duotone", "parallax", "cutout", "cinema", "ticket"]
 
 
 def geometry(preset, W, H, content_w, gap=48, rowgap=40):
@@ -101,6 +104,6 @@ if __name__ == "__main__":
         # Generated test audio through the plugin's own analyzer (see sequence.cpp).
         animated("frequency", (1, 4), OUT / "frequency.webp", tint=(80, 150, 170), audio="synth",
                  webp_quality=68)  # eight moving bars in four cards: lighter at no visible cost
-    if which in ("all", "sheets"):
-        for p in ["glass", "minimal", "neon", "editorial", "turntable", "apex", "halo", "frequency", "chromatic", "arcade"]:
+    if which in ("all", "sheets", "sheets-new"):
+        for p in PRESETS[10:] if which == "sheets-new" else PRESETS:
             still_sheet(p, 2, OUT / "presets" / f"{p}.webp", tint=(170, 80, 200))

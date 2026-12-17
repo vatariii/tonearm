@@ -39,6 +39,12 @@ bool showTimes(const Style &s, const LayoutContent &c)
 	return s.showProgress && s.times != TimeDisplay::Hidden && c.hasTimeline;
 }
 
+float titleBlockHeight(const FontSpec &f, int lines)
+{
+	const float lh = lineHeightFor(f);
+	return lines > 1 ? lh + std::round(f.sizePx * 1.1f) * static_cast<float>(lines - 1) : lh;
+}
+
 // Stacks the text block (title, artist, album) starting at y; returns the bottom.
 FontSpec sourceFont(const Style &s, float u)
 {
@@ -60,13 +66,20 @@ float stackText(Layout &L, const Style &s, const LayoutContent &c, float x, floa
 		L.source = box(x, y, w, sourceFont(s, u), align);
 		y += L.source.rect.h + std::round(space1 * u);
 	}
+	auto titleBox = [&](float ty) {
+		L.title = box(x, ty, w, tf, align);
+		if (c.titleLines > 1) {
+			L.title.lines = c.titleLines;
+			L.title.rect.h = titleBlockHeight(tf, c.titleLines);
+		}
+	};
 	if (artistFirst && c.hasArtist) {
 		L.artist = box(x, y, w, af, align);
 		y += L.artist.rect.h + gapTitle;
-		L.title = box(x, y, w, tf, align);
+		titleBox(y);
 		y += L.title.rect.h;
 	} else {
-		L.title = box(x, y, w, tf, align);
+		titleBox(y);
 		y += L.title.rect.h;
 		if (c.hasArtist) {
 			L.artist = box(x, y + gapTitle, w, af, align);
@@ -82,8 +95,8 @@ float stackText(Layout &L, const Style &s, const LayoutContent &c, float x, floa
 
 float textBlockHeight(const Style &s, const LayoutContent &c, float u)
 {
-	const bool artistFirst = s.composition == Composition::Editorial;
-	float h = lineHeightFor(scaled(s.titleFont, u));
+	const bool artistFirst = s.composition == Composition::Editorial || s.composition == Composition::Cinema;
+	float h = titleBlockHeight(scaled(s.titleFont, u), c.titleLines);
 	if (s.showSourceApp && c.hasSource)
 		h += lineHeightFor(sourceFont(s, u)) + std::round(space1 * u);
 	if (c.hasArtist)
@@ -191,6 +204,10 @@ Layout computeLayoutUnchecked(const Style &s, const LayoutContent &content)
 	const bool art = s.showArtwork && c.hasArtwork;
 	const Composition comp = s.composition;
 
+	if (isStudio(comp)) {
+		layoutStudio(L, s, c);
+		return L;
+	}
 	if (comp == Composition::Apex || comp == Composition::Halo || comp == Composition::Frequency || comp == Composition::Chromatic ||
 	    comp == Composition::Arcade) {
 		layoutCollection(L, s, c);
@@ -438,6 +455,13 @@ bool sameSurfaceGeometry(const Layout &a, const Layout &b)
 	for (size_t i = 0; i < a.cardShape.size(); ++i)
 		if (!same(a.cardShape[i].x, b.cardShape[i].x) || !same(a.cardShape[i].y, b.cardShape[i].y))
 			return false;
+	if (a.panelSilhouette != b.panelSilhouette || a.panels.size() != b.panels.size() || a.notches.size() != b.notches.size())
+		return false;
+	for (size_t i = 0; i < a.panels.size(); ++i) {
+		const Rect &p = a.panels[i].rect, &q = b.panels[i].rect;
+		if (!same(p.x, q.x) || !same(p.y, q.y) || !same(p.w, q.w) || !same(p.h, q.h))
+			return false;
+	}
 	return true;
 }
 

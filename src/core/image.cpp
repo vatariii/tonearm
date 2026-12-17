@@ -443,6 +443,44 @@ void glow(Image &dst, const Image &src, int x, int y, float radius, const Color 
 		composite(dst, tmp, x - pad, y - pad, strength - 1.0f);
 }
 
+void outline(Image &dst, const Image &src, int x, int y, float radius, const Color &tint)
+{
+	if (src.empty() || radius <= 0 || tint.a <= 0)
+		return;
+	const int k = static_cast<int>(std::ceil(radius));
+	struct Tap {
+		int dx, dy;
+		float w;
+	};
+	std::vector<Tap> taps;
+	for (int dy = -k; dy <= k; ++dy)
+		for (int dx = -k; dx <= k; ++dx) {
+			const float w = std::clamp(radius + 0.5f - std::sqrt(static_cast<float>(dx * dx + dy * dy)), 0.0f, 1.0f);
+			if (w > 0)
+				taps.push_back({dx, dy, w});
+		}
+	const int W = src.width() + k * 2, H = src.height() + k * 2;
+	Image tmp(W, H);
+	for (int yy = 0; yy < H; ++yy) {
+		uint8_t *d = tmp.row(yy);
+		for (int xx = 0; xx < W; ++xx, d += 4) {
+			float a = 0;
+			for (const Tap &t : taps) {
+				const int sx = xx - k + t.dx, sy = yy - k + t.dy;
+				if (sx < 0 || sy < 0 || sx >= src.width() || sy >= src.height())
+					continue;
+				a = std::max(a, src.row(sy)[sx * 4 + 3] / 255.0f * t.w);
+			}
+			a *= tint.a;
+			d[0] = static_cast<uint8_t>(tint.b * a * 255.0f + 0.5f);
+			d[1] = static_cast<uint8_t>(tint.g * a * 255.0f + 0.5f);
+			d[2] = static_cast<uint8_t>(tint.r * a * 255.0f + 0.5f);
+			d[3] = static_cast<uint8_t>(a * 255.0f + 0.5f);
+		}
+	}
+	composite(dst, tmp, x - k, y - k);
+}
+
 void addNoise(Image &img, float amount, uint32_t seed)
 {
 	if (amount <= 0)

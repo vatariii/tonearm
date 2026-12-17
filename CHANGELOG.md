@@ -4,6 +4,40 @@ All notable changes to Tonearm are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
+Twenty new presets, for thirty in all and 120 preset and layout combinations.
+
+### Added
+
+- **Twenty studio presets**, each with Compact, Expanded, Square and Vertical layouts and colors taken from the cover:
+  - **Capsule**: an island that opens for a new track or on resume, then rests as a slim pill after about 4 s.
+  - **Mosaic**: separate tiles with transparent gutters, a cover-toned details tile and an inset rail.
+  - **Aura**: a crisp cover overlapping a panel made from a softened crop of the cover.
+  - **Gallery**: a plaster wall, a dark frame with a mat, and a wall label.
+  - **Index**: an archival catalogue card with a ruled data grid, field labels and a registration stripe.
+  - **Column**: a slim color spine with the cover and the type on one axis.
+  - **Cassette**: a tape shell with bevels and screws, and reels that turn at constant tape speed as the song plays.
+  - **Jewel**: a clear case with a silver disc turning under fixed iridescent light.
+  - **Radio**: a brushed-aluminium receiver with a smoked-glass display and a calibrated scale.
+  - **Terminal**: a character-cell screen with a key column, a prompt and cell progress.
+  - **Broadcast**: a stepped lower third, a dark title plate over a light band.
+  - **Metro**: a route line whose stop is the real elapsed fraction, with the times at the terminals.
+  - **Paper**: warm newsprint with a printed photograph, a masthead rule and ink type.
+  - **Kinetic**: type as the hero, with the artist on an accent block.
+  - **Oscillo**: cover and type beside a scope showing the real waveform of an OBS audio source you choose.
+  - **Duotone**: two solid fields, the cover in one and the type in the other, with progress on the seam.
+  - **Parallax**: a back plate, the raised cover with its cast shadow, and a text plane crossing the plate's edge.
+  - **Cutout**: no card; cover, type and progress float on the scene, with a thin dark outline on the text.
+  - **Cinema**: the whole cover in a letterbox (a matted poster in Vertical) with a credits-style title card.
+  - **Ticket**: printed stock with a body and a stub on either side of a punched perforation.
+- Oscillo uses the existing audio tap. It shares the **Audio source** and **Sensitivity** settings with Frequency, now in a settings group called **Audio**. The default source stays **None**.
+
+### Changed
+
+- The ten existing presets look the same as in 0.4.2 in every layout. Saved scenes and preset files load as before.
+- The audio tap computes the spectrum only for Frequency and the waveform only for Oscillo, and only while one of them is shown.
+
 ## [0.4.2] - 2026-12-09
 
 ### Added
@@ -160,7 +194,8 @@ Internal preview, never published as a GitHub release. Everything below ships in
 - Bundled Inter, IBM Plex and EB Garamond fonts (SIL OFL 1.1).
 - `tonearm-render`, a headless renderer for documentation images, and a scripted test player (`TONEARM_SCRIPTED_MEDIA=1`).
 
-[Unreleased]: https://github.com/vatariii/tonearm/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/vatariii/tonearm/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/vatariii/tonearm/releases/tag/v0.5.0
 [0.4.2]: https://github.com/vatariii/tonearm/releases/tag/v0.4.2
 [0.4.1]: https://github.com/vatariii/tonearm/releases/tag/v0.4.1
 [0.4.0]: https://github.com/vatariii/tonearm/releases/tag/v0.4.0
