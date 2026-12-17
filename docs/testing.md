@@ -2,6 +2,20 @@
 
 This page says plainly what has been checked, how, and what still needs a Windows machine. It is updated with each release.
 
+## Status for 0.5.0
+
+0.5.0 adds twenty presets (Capsule to Ticket) for thirty in all. Oscillo is the second preset that uses audio, through the existing audio tap. Playback, artwork lookup and decoding are unchanged from 0.4.2.
+
+| Area | Status | How |
+|---|---|---|
+| Unit tests | Verified | 190 tests pass locally on Windows with llvm-mingw (`-Wall -Wextra`). CI builds and runs the suite on Linux and on Windows with MSVC. New tests cover the twenty presets' registration and layouts, two-line titles that never cut line one mid-word, Duotone's progress contrast and Paper's artist wrap |
+| The ten existing presets | Rendered and compared | All 10 presets in all 4 layouts, including Frequency's audio frames, render pixel-identical to 0.4.2 with the CPU reference compositor (120 stills: three sample tracks each) |
+| The twenty new presets | Rendered with the CPU reference compositor | All 80 new combinations at default size, track-change strips for every new preset, Capsule's open and rest, and Cassette, Jewel and Oscillo playing. Contrast measured for Duotone's progress (track against field 3.2 to 3.5:1, fill against track 3.5 to 3.9:1) and Cutout's outlined text (edges 12 to 17:1 on white) |
+| New presets in a live OBS | Verified (CI build) | A separate portable OBS 33.0.1 (D3D11, RTX 4070 Ti SUPER) with the scripted player and the plugin DLL built by CI for this code. Captures over white, busy and dark scenes at 1920 and 1280 wide, and a 16-second Capsule clip. OBS settings were backed up and restored. One short run per condition measured render time per frame: a still Aura card 0.49 ms against 0.36 ms for the baseline, Capsule 0.40 ms against 0.36 ms. One run each is not a statistical result |
+| Windows package (MSVC, full SMTC provider) | Built by CI | The release zip comes from the same workflow |
+| Long-running soak | Not run for 0.5.0 | |
+| Oscillo with real audio, Capsule under rapid skipping or hide and show, a live Apple Music session | Not checked for 0.5.0 | Oscillo was checked with generated test audio only; Capsule's pause, seek and track change with the CPU renderer only |
+
 ## Status for 0.4.2
 
 0.4.2 adds the Arcade preset (live pixel-art covers in the existing compositor shader, pixel numerals, a 12 fps cadence option) and sets every preset's text slightly larger. Playback, artwork lookup and decoding are unchanged from 0.4.1.
