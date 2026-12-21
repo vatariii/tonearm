@@ -9,6 +9,7 @@
 #include "media/provider.hpp"
 #include "png.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -45,6 +46,7 @@ struct Args {
 	int width = 0, height = 0;
 	std::string tracks; // manifest of real tracks (see loadManifest)
 	int variant = 0;
+	int mosaicInfo = 100, mosaicTime = 100; // Mosaic tile sizes, percent
 	std::string audio = "none"; // none | silence | synth | sine:<hz> | path to a .wav file
 	std::string fixture;        // generated cover with a difficult palette
 	bool unknownDuration = false;
@@ -98,6 +100,10 @@ Args parse(int argc, char **argv)
 			a.reduced = true;
 		else if (k == "--variant")
 			a.variant = std::atoi(next().c_str());
+		else if (k == "--mosaic-info")
+			a.mosaicInfo = std::atoi(next().c_str());
+		else if (k == "--mosaic-time")
+			a.mosaicTime = std::atoi(next().c_str());
 		else if (k == "--audio")
 			a.audio = next();
 		else if (k == "--fixture")
@@ -379,6 +385,8 @@ int main(int argc, char **argv)
 	style.reducedMotion = a.reduced;
 	if (a.opacity >= 0) { style.surfaceOpacity = a.opacity; style.showSurface = a.opacity > 0.001f; }
 	style.variant = a.variant;
+	style.mosaicInfoScale = std::clamp(a.mosaicInfo / 100.0f, 0.5f, 1.5f);
+	style.mosaicTimeScale = std::clamp(a.mosaicTime / 100.0f, 0.5f, 1.5f);
 	style.marqueeLoop = a.marqueeLoop;
 	if (!a.titleFont.empty()) {
 		std::stringstream ss(a.titleFont);
@@ -538,6 +546,6 @@ int main(int argc, char **argv)
 	std::fprintf(stderr, "usage: tonearm-render still|transition|marquee|pause|seek|record [--preset ID (see the preset list)] "
 			     "[--layout compact|expanded|square|vertical] [--track N] [--to N] [--pos S] [--status playing|paused] "
 			     "[--scale F] [--out file.png] [--outdir dir] [--bg stage|none] [--no-art] [--reduced-motion] [--tracks manifest.tsv]\n"
-			     "       [--variant N] [--audio none|silence|synth|sine:HZ|file.wav] [--fixture white|black|gray|saturated|muddy] [--unknown-duration] [--opacity 0-100]\n");
+			     "       [--variant N] [--mosaic-info 50-150] [--mosaic-time 50-150] [--audio none|silence|synth|sine:HZ|file.wav] [--fixture white|black|gray|saturated|muddy] [--unknown-duration] [--opacity 0-100]\n");
 	return 2;
 }

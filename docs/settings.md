@@ -140,6 +140,17 @@ Titles, artist and album use IBM Plex at full resolution. Only the time readout 
 
 For the sharpest cells, set the size with the source's own **Width** and **Height** rather than scaling the source in the scene. OBS scaling resamples the whole overlay.
 
+## Mosaic
+
+Shown only for the Mosaic preset.
+
+| Setting | What it does |
+|---|---|
+| **Details tile size** | Height of the tile with the title, artist and album, from 50% to 150% of its designed size. It never gets too small for its lines. In Square and Vertical the cover grows into the space a smaller tile frees, as far as the width allows; any space left over stays clear at the bottom of the source, so you can shorten the source to match. Compact and Expanded keep their designed details tile. |
+| **Time tile size** | Size of the tile with the progress bar and times, from 50% to 150%: its height in Compact, Expanded and Vertical, its width in Square. It never gets too small for the bar and times. |
+
+Both are 100% by default, which is the designed layout. They are saved in preset files.
+
 ## Music sources
 
 | Setting | What it does |
