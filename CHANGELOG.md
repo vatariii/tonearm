@@ -4,6 +4,10 @@ All notable changes to Tonearm are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- **Mosaic** has a settings group with **Details tile size** and **Time tile size** (50% to 150%), to slim down or enlarge the details and time tiles. In Square and Vertical the cover takes the space smaller tiles free. Both default to 100%, which keeps the layout as before.
+
 ## [0.5.0] - 2026-12-16
 
 Twenty new presets, for thirty in all and 120 preset and layout combinations.

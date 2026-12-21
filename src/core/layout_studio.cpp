@@ -285,12 +285,39 @@ void layoutCapsule(Layout &L, const Style &s, LayoutContent &c)
 // ---------------------------------------------------------------------------
 // Mosaic: three surfaces with transparent gutters - the cover tile, a meta tile toned
 // from the cover, and an inset timing instrument.
+//
+// Details tile size and Time tile size scale the meta and timing tiles from their designed
+// size. At 100% both, the layout is the designed one. Otherwise the tiles are measured
+// from the designed sizes and packed from the top left, so a smaller tile gives its space
+// to the cover where the cover can grow and otherwise leaves the canvas's edge clear.
+// A tile never shrinks below what its lines need.
+
+float mosaicK(float k)
+{
+	return std::clamp(k, 0.5f, 1.5f);
+}
+
+// `base` scaled by `k`, never below `floor` (unless the base itself was smaller).
+float mosaicTile(float base, float k, float floor)
+{
+	if (k == 1.0f)
+		return base;
+	return std::max(R(base * k), std::min(base, R(floor)));
+}
 
 void layoutMosaic(Layout &L, const Style &s, LayoutContent &c)
 {
 	const float u = L.unit;
 	const Rect C = L.card;
 	const bool art = s.showArtwork && c.hasArtwork;
+	const float ik = mosaicK(s.mosaicInfoScale), tk = mosaicK(s.mosaicTimeScale);
+	const bool tuned = ik != 1.0f || tk != 1.0f;
+	// Height the meta tile needs to show every line it would show at its designed size.
+	auto metaNeed = [&](float designed, float vpad) {
+		LayoutContent probe = c;
+		fitText(s, probe, u, designed - 2 * vpad);
+		return textBlockHeight(s, probe, u) + 2 * vpad;
+	};
 	const float g = R((s.layout == LayoutMode::CompactHorizontal ? 6 : s.layout == LayoutMode::ExpandedHorizontal ? 8 : 10) * u);
 	const float r = std::min(R(s.cornerRadius * u), R(12 * u));
 	const float tp = R(14 * u);
@@ -306,7 +333,13 @@ void layoutMosaic(Layout &L, const Style &s, LayoutContent &c)
 			setArt(L, square(C.x, C.y, C.h), ar);
 			x0 = L.art.right() + g;
 		}
-		const float railH = prog ? (compact ? R(18 * u) : R(std::max(40 * u, rowH(s, c, u, true) + 20 * u))) : 0.0f;
+		float railH = prog ? (compact ? R(18 * u) : R(std::max(40 * u, rowH(s, c, u, true) + 20 * u))) : 0.0f;
+		if (railH > 0 && tk != 1.0f) {
+			// Only the time tile scales here: the meta tile fills the height the cover sets.
+			const float floor = compact ? std::max(1.0f, R(s.progressHeight * u)) + R(8 * u) : rowH(s, c, u, true) + R(10 * u);
+			const float keep = metaNeed(C.h - railH - g, R(8 * u)); // the details tile keeps its lines
+			railH = std::max(std::min(mosaicTile(railH, tk, floor), C.h - g - keep), std::min(railH, floor));
+		}
 		const Rect meta{x0, C.y, C.right() - x0, C.h - (railH > 0 ? railH + g : 0)};
 		addPanel(L, meta, r, 1);
 		textOnly(L, s, c, meta.inset(tp + R(2 * u), R(8 * u)), TextAlign::Left, 0.5f);
@@ -326,14 +359,29 @@ void layoutMosaic(Layout &L, const Style &s, LayoutContent &c)
 	if (s.layout == LayoutMode::Square) {
 		const float railW = prog ? R(56 * u) : 0.0f;
 		float top = C.y;
+		float metaH = -1, right = C.right(); // designed: the meta tile fills the card below the cover
 		if (art) {
-			const float side = std::min(C.w - (railW > 0 ? railW + g : 0), R(C.h * 0.64f));
+			float side = std::min(C.w - (railW > 0 ? railW + g : 0), R(C.h * 0.64f));
+			float railTile = -1; // designed: the timing tile takes the width beside the cover
+			if (tuned) {
+				// Both tiles are measured from the designed layout; the cover then takes what
+				// is left, so a larger tile shrinks it and a smaller one lets it grow.
+				const float designed = C.bottom() - (C.y + side + g);
+				metaH = mosaicTile(designed, ik, metaNeed(designed, R(10 * u)));
+				if (railW > 0) {
+					railTile = mosaicTile(C.right() - (C.x + side) - g, tk, timeH(s, c, u) > 0 ? R(40 * u) : R(24 * u));
+					side = std::max(0.0f, std::min(C.w - railTile - g, C.h - metaH - g));
+					right = C.x + side + g + railTile;
+				} else {
+					side = std::max(0.0f, std::min(C.w, C.h - metaH - g));
+				}
+			}
 			const float ax = railW > 0 ? C.x : R(C.cx() - side * 0.5f);
 			setArt(L, square(ax, C.y, side), ar);
 			top = L.art.bottom() + g;
 			if (railW > 0) {
 				// A tall timing tile beside the cover: the rail fills upward.
-				const Rect rail{L.art.right() + g, C.y, C.right() - L.art.right() - g, side};
+				const Rect rail{L.art.right() + g, C.y, railTile >= 0 ? railTile : C.right() - L.art.right() - g, side};
 				addPanel(L, rail, r, 2);
 				const float th = timeH(s, c, u);
 				const float pw = std::max(2.0f, R(s.progressHeight * u * 1.5f));
@@ -356,7 +404,7 @@ void layoutMosaic(Layout &L, const Style &s, LayoutContent &c)
 				L.progressRadius = pw * 0.5f;
 			}
 		}
-		const Rect meta{C.x, top, C.w, C.bottom() - top};
+		const Rect meta{C.x, top, right - C.x, metaH >= 0 ? metaH : C.bottom() - top};
 		addPanel(L, meta, r, 1);
 		if (art || !prog) {
 			textOnly(L, s, c, meta.inset(tp + R(4 * u), R(10 * u)), TextAlign::Left, 0.5f);
@@ -368,17 +416,28 @@ void layoutMosaic(Layout &L, const Style &s, LayoutContent &c)
 	}
 
 	// Vertical: cover tile, text tile, timing tile.
-	const float railH = prog ? R(std::max(44 * u, rowH(s, c, u, false) + 24 * u)) : 0.0f;
+	const float baseRail = prog ? R(std::max(44 * u, rowH(s, c, u, false) + 24 * u)) : 0.0f;
+	const float railH = baseRail > 0 ? mosaicTile(baseRail, tk, rowH(s, c, u, false) + R(14 * u)) : 0.0f;
 	float top = C.y;
 	LayoutContent probe = c;
 	fitText(s, probe, u, C.h * 0.26f);
 	const float textTile = textBlockHeight(s, probe, u) + R(32 * u);
+	float side = 0;
+	if (art)
+		side = std::min(C.w, C.h - textTile - g - (baseRail > 0 ? baseRail + g : 0));
+	float metaH = C.bottom() - (art ? C.y + side + g : C.y) - (baseRail > 0 ? baseRail + g : 0); // designed
+	if (tuned) {
+		metaH = mosaicTile(metaH, ik, metaNeed(metaH, R(10 * u)));
+		if (art) // the cover takes freed height, up to the full width
+			side = std::min(C.w, C.h - metaH - g - (railH > 0 ? railH + g : 0));
+	}
 	if (art) {
-		const float side = std::min(C.w, C.h - textTile - g - (railH > 0 ? railH + g : 0));
 		setArt(L, square(C.cx() - side * 0.5f, C.y, side), ar);
 		top = L.art.bottom() + g;
 	}
-	const Rect meta{C.x, top, C.w, C.bottom() - top - (railH > 0 ? railH + g : 0)};
+	if (!tuned)
+		metaH = C.bottom() - top - (railH > 0 ? railH + g : 0);
+	const Rect meta{C.x, top, C.w, metaH};
 	addPanel(L, meta, r, 1);
 	textOnly(L, s, c, meta.inset(tp + R(2 * u), R(10 * u)), TextAlign::Left, 0.5f);
 	L.textColumn = meta;

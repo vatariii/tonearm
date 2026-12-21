@@ -143,6 +143,11 @@ struct Style {
 	ArcadeCadence arcadeCadence = ArcadeCadence::Native;
 	ArcadeTheme arcadeTheme = ArcadeTheme::Scarlet;
 
+	// Mosaic only: the details tile and the time tile relative to their designed size
+	// (1). Smaller tiles never hide a line; in Square the cover takes the space they free.
+	float mosaicInfoScale = 1.0f;             // 0.5..1.5
+	float mosaicTimeScale = 1.0f;             // 0.5..1.5
+
 	// Design studies (tonearm-render --variant). 0 is the shipped design.
 	int variant = 0;
 

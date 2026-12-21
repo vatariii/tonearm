@@ -29,6 +29,8 @@ const char *kStyleKeys[] = {
 	"freq_sensitivity", "freq_smoothing", "freq_peaks",
 	// Arcade look.
 	"arcade_theme", "arcade_art", "arcade_detail", "arcade_dither", "arcade_cadence",
+	// Mosaic tile sizes.
+	"mosaic_info", "mosaic_time",
 };
 
 const char *timeId(TimeDisplay t)
@@ -166,6 +168,7 @@ bool onPresetOrLayoutChanged(void *priv, obs_properties_t *props, obs_property_t
 					 !strcmp(preset, "oscillo"));
 	audioGroupVisibility(props, preset);
 	obs_property_set_visible(obs_properties_get(props, "group_arcade"), !strcmp(preset, "arcade"));
+	obs_property_set_visible(obs_properties_get(props, "group_mosaic"), !strcmp(preset, "mosaic"));
 	updateColorVisibility(props, settings);
 	return true;
 }
@@ -436,6 +439,8 @@ void settingsDefaults(obs_data_t *d)
 	obs_data_set_default_string(d, "arcade_detail", "classic");
 	obs_data_set_default_bool(d, "arcade_dither", false);
 	obs_data_set_default_string(d, "arcade_cadence", "native");
+	obs_data_set_default_int(d, "mosaic_info", 100);
+	obs_data_set_default_int(d, "mosaic_time", 100);
 	obs_data_set_default_string(d, "source_mode", "auto");
 	obs_data_set_default_bool(d, "allow_browsers", false);
 }
@@ -518,6 +523,8 @@ Style styleFromSettings(obs_data_t *d)
 	s.arcadeDither = obs_data_get_bool(d, "arcade_dither");
 	s.arcadeCadence = arcadeCadenceFromId(obs_data_get_string(d, "arcade_cadence"));
 	s.arcadeTheme = arcadeThemeFromId(obs_data_get_string(d, "arcade_theme"));
+	s.mosaicInfoScale = std::clamp(static_cast<float>(obs_data_get_int(d, "mosaic_info")) / 100.0f, 0.5f, 1.5f);
+	s.mosaicTimeScale = std::clamp(static_cast<float>(obs_data_get_int(d, "mosaic_time")) / 100.0f, 0.5f, 1.5f);
 	if (s.composition == Composition::Arcade) {
 		// The theme decides the accent; the generic accent and surface controls are hidden.
 		switch (s.arcadeTheme) {
@@ -807,6 +814,20 @@ obs_properties_t *buildProperties(PropertiesContext *ctx)
 		obs_properties_add_group(props, "group_arcade", T_("Group.Arcade"), OBS_GROUP_NORMAL, arc);
 		const char *preset = settings ? obs_data_get_string(settings, "preset") : nullptr;
 		obs_property_set_visible(obs_properties_get(props, "group_arcade"), preset && !strcmp(preset, "arcade"));
+	}
+
+	// --- Mosaic (shown only for the Mosaic preset) -----------------------------
+	{
+		obs_properties_t *mos = obs_properties_create();
+		p = obs_properties_add_int_slider(mos, "mosaic_info", T_("Mosaic.Info"), 50, 150, 5);
+		obs_property_int_set_suffix(p, "%");
+		obs_property_set_long_description(p, T_("Mosaic.Info.Tip"));
+		p = obs_properties_add_int_slider(mos, "mosaic_time", T_("Mosaic.Time"), 50, 150, 5);
+		obs_property_int_set_suffix(p, "%");
+		obs_property_set_long_description(p, T_("Mosaic.Time.Tip"));
+		obs_properties_add_group(props, "group_mosaic", T_("Group.Mosaic"), OBS_GROUP_NORMAL, mos);
+		const char *preset = settings ? obs_data_get_string(settings, "preset") : nullptr;
+		obs_property_set_visible(obs_properties_get(props, "group_mosaic"), preset && !strcmp(preset, "mosaic"));
 	}
 
 	// --- Audio (shown only for the Frequency and Oscillo presets) -------------

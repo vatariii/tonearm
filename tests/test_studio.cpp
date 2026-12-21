@@ -347,3 +347,54 @@ TEST("two-line titles: the first line is never ellipsized, breaks fall at spaces
 	CHECK(!splitTitle(te, "Supercalifragilisticexpialidociousness", f, 60.0f, a, b));
 	CHECK(!splitTitle(te, "夜明けの港に降る静かな光と遠い汽笛の記憶", f, 60.0f, a, b));
 }
+
+TEST("mosaic: tile sizes stay in the canvas, keep every line, and are exact at 100%")
+{
+	auto panel = [](const Layout &L, int role) {
+		for (const Layout::Panel &p : L.panels)
+			if (p.role == role)
+				return p.rect;
+		return Rect{};
+	};
+	for (LayoutMode lm : kModes)
+		for (int size : {0, 1}) {
+			Style base = makePreset("mosaic", lm);
+			if (size) { // a larger source, like a 480 px square, leaves the tiles room to shrink
+				base.width = static_cast<int>(base.width * 1.3f);
+				base.height = static_cast<int>(base.height * 1.3f);
+			}
+			const Layout ref = computeLayout(base, full());
+			const float W = static_cast<float>(base.width), H = static_cast<float>(base.height);
+			for (float ik : {0.5f, 0.75f, 1.0f, 1.25f, 1.5f})
+				for (float tk : {0.5f, 0.75f, 1.0f, 1.25f, 1.5f}) {
+					Style s = base;
+					s.mosaicInfoScale = ik;
+					s.mosaicTimeScale = tk;
+					const Layout L = computeLayout(s, full());
+					const std::string what = std::string(layoutId(lm)) + " " + std::to_string(ik) + "/" + std::to_string(tk);
+					CHECK_MSG(L.title.visible && L.artist.visible && L.album.visible == ref.album.visible, what + " lines");
+					CHECK_MSG(L.progressVisible == ref.progressVisible, what + " progress");
+					CHECK_MSG(L.artVisible && L.art.w > 8 && within(L.art, W, H), what + " art");
+					for (const Layout::Panel &p : L.panels)
+						CHECK_MSG(finite(p.rect) && within(p.rect, W, H), what + " panel");
+					CHECK_MSG(!overlaps(L.title.rect, L.art) && !overlaps(L.artist.rect, L.art), what + " text over art");
+					if (L.progressVisible)
+						CHECK_MSG(within(L.progress, W, H) && !overlaps(L.progress, L.art), what + " bar");
+					// The text sits inside its tile.
+					const Rect meta = panel(L, 1);
+					CHECK_MSG(L.title.rect.y >= meta.y - 0.5f && L.artist.rect.bottom() <= meta.bottom() + 0.5f, what + " text in tile");
+					if (ik == 1.0f && tk == 1.0f) {
+						CHECK_MSG(L.art.x == ref.art.x && L.art.w == ref.art.w && meta.h == panel(ref, 1).h, what + " exact");
+						CHECK_MSG(panel(L, 2).w == panel(ref, 2).w && panel(L, 2).h == panel(ref, 2).h, what + " exact rail");
+					}
+				}
+			// Smaller tiles never take space from the cover; larger ones never give it any.
+			Style small = base, large = base;
+			small.mosaicInfoScale = small.mosaicTimeScale = 0.5f;
+			large.mosaicInfoScale = large.mosaicTimeScale = 1.5f;
+			const Layout S = computeLayout(small, full()), Lg = computeLayout(large, full());
+			CHECK_MSG(S.art.w >= ref.art.w && Lg.art.w <= ref.art.w, layoutId(lm));
+			if (lm == LayoutMode::Square || lm == LayoutMode::Vertical)
+				CHECK_MSG(panel(S, 1).h <= panel(ref, 1).h && panel(Lg, 1).h >= panel(ref, 1).h, layoutId(lm));
+		}
+}
